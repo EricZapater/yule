@@ -1,0 +1,20 @@
+backend/cmd/api/main.go
+  h_42175f19913982 75-78
+backend/internal/upload/handler.go
+  h_42175f19913982 5,33-36,39-77,79-83,87-88,97
+frontend/src/modules/amic-invisibles/store.ts
+  h_42175f19913982 50-59,267-287
+frontend/src/modules/amic-invisibles/views/WishlistView.tsx
+  h_42175f19913982 13-17,22,24,27,30-37,74,87-93,107,112,119-121,126-139,145,147-151,154-158,168-175,177-190,195-208,228-259,277,289-290,294,298-301,304,409-412,419-422,427-430,432,436,438,457,461,477,480,496-514,518-543,684-702,707-905
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "01bc28dec6b4eea90cc233cc2e8e8dc79646172f",
+  "prompts": {},
+  "humans": {
+    "h_42175f19913982": {
+      "author": "Èric Zapater <ericzm@ext.inditex.com>"
+    }
+  }
+}
