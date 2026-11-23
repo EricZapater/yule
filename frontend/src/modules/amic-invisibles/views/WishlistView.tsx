@@ -10,17 +10,31 @@ import {
   Alert,
   CircularProgress,
   Grid,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Tooltip,
 } from '@mui/material';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditIcon from '@mui/icons-material/Edit';
 import CloseIcon from '@mui/icons-material/Close';
+import LinkIcon from '@mui/icons-material/Link';
 import { useYuleStore } from '../store';
 import { yuleApi } from '../api';
+import { WishlistItem } from '../types';
 
 // Compressió i redimensionament al client per evitar errors de mida amb fotos de mòbil
-async function compressImage(file: File, maxWidth = 1600, quality = 0.82): Promise<File> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
+async function compressImage(file: File, maxWidth = 1600, quality = 0.85): Promise<File> {
+  const isImageMime = file.type.startsWith('image/');
+  const isImageExt = /\.(jpe?g|png|webp|jfif|avif|heic|heif|gif)$/i.test(file.name);
+
+  if (!isImageMime && !isImageExt) {
+    return file;
+  }
+  if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
     return file;
   }
 
@@ -57,7 +71,7 @@ async function compressImage(file: File, maxWidth = 1600, quality = 0.82): Promi
             resolve(file);
             return;
           }
-          const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || 'photo';
+          const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name || 'photo';
           const newFile = new File([blob], `${baseName}.jpg`, {
             type: 'image/jpeg',
             lastModified: Date.now(),
@@ -70,7 +84,13 @@ async function compressImage(file: File, maxWidth = 1600, quality = 0.82): Promi
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      resolve(file);
+      // Assegurar que el nom tingui extensió admesa pel servidor si el navegador no ha pogut processar el canvas
+      const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name || 'photo';
+      const safeFile = new File([file], `${baseName}.jpg`, {
+        type: file.type || 'image/jpeg',
+        lastModified: Date.now(),
+      });
+      resolve(safeFile);
     };
     img.src = objectUrl;
   });
@@ -84,34 +104,58 @@ export const WishlistView: React.FC = () => {
     fetchEdition,
     fetchMyWishlist,
     addWishlistItem,
+    updateWishlistItem,
     deleteWishlistItem,
     copyPreviousWishlist,
   } = useYuleStore();
 
+  // Formulari de creació
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [showImageUrlInput, setShowImageUrlInput] = useState(false);
+  const [imageUrlDraft, setImageUrlDraft] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  // Modal d'Edició
+  const [editingItem, setEditingItem] = useState<WishlistItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPrice, setEditPrice] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
+  const [isEditUploading, setIsEditUploading] = useState(false);
+  const [showEditImageUrlInput, setShowEditImageUrlInput] = useState(false);
+  const [editImageUrlDraft, setEditImageUrlDraft] = useState('');
+  const [isEditDragging, setIsEditDragging] = useState(false);
+  const editCameraInputRef = useRef<HTMLInputElement>(null);
+  const editGalleryInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchEdition();
     fetchMyWishlist();
   }, [fetchEdition, fetchMyWishlist]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile) return;
-
+  const processAndUploadFile = async (rawFile: File, isEdit = false) => {
     try {
-      setIsUploading(true);
+      if (isEdit) {
+        setIsEditUploading(true);
+      } else {
+        setIsUploading(true);
+      }
       const file = await compressImage(rawFile);
       const res = await yuleApi.uploadPhoto(file);
-      setPhotoUrl(res.data.url);
+      if (isEdit) {
+        setEditPhotoUrl(res.data.url);
+      } else {
+        setPhotoUrl(res.data.url);
+      }
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -121,13 +165,44 @@ export const WishlistView: React.FC = () => {
           : err.message || "Error pujant la fotografia.");
       alert(`Error pujant la fotografia: ${msg}`);
     } finally {
-      setIsUploading(false);
-      if (cameraInputRef.current) {
-        cameraInputRef.current.value = '';
+      if (isEdit) {
+        setIsEditUploading(false);
+        if (editCameraInputRef.current) editCameraInputRef.current.value = '';
+        if (editGalleryInputRef.current) editGalleryInputRef.current.value = '';
+      } else {
+        setIsUploading(false);
+        if (cameraInputRef.current) cameraInputRef.current.value = '';
+        if (galleryInputRef.current) galleryInputRef.current.value = '';
       }
-      if (galleryInputRef.current) {
-        galleryInputRef.current.value = '';
+    }
+  };
+
+  const handlePasteImage = (e: React.ClipboardEvent, isEdit = false) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          processAndUploadFile(file, isEdit);
+          break;
+        }
       }
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, isEdit = false) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isEdit) {
+      setIsEditDragging(false);
+    } else {
+      setIsDragging(false);
+    }
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      processAndUploadFile(file, isEdit);
     }
   };
 
@@ -150,6 +225,38 @@ export const WishlistView: React.FC = () => {
       setUrl('');
       setNotes('');
       setPhotoUrl(null);
+      setShowImageUrlInput(false);
+      setImageUrlDraft('');
+    }
+  };
+
+  const handleOpenEdit = (item: WishlistItem) => {
+    setEditingItem(item);
+    setEditTitle(item.title);
+    setEditPrice(item.price_estimated ? String(item.price_estimated) : '');
+    setEditUrl(item.url || '');
+    setEditPhotoUrl(item.image_url || null);
+    setEditNotes(item.notes || '');
+    setShowEditImageUrlInput(false);
+    setEditImageUrlDraft('');
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItem || !editTitle.trim()) return;
+    const priceNum = editPrice ? parseFloat(editPrice) : null;
+    const ok = await updateWishlistItem(editingItem.id, {
+      title: editTitle.trim(),
+      price_estimated: priceNum,
+      url: editUrl.trim() || null,
+      image_url: editPhotoUrl,
+      notes: editNotes.trim() || null,
+    });
+
+    if (ok) {
+      setEditingItem(null);
+      setFeedbackMsg(`S'ha actualitzat "${editTitle.trim()}" correctament! ✨`);
+    } else {
+      alert("No s'ha pogut actualitzar l'article.");
     }
   };
 
@@ -167,7 +274,7 @@ export const WishlistView: React.FC = () => {
   const isOverBudget = budget !== null && !isNaN(priceNum) && priceNum > budget;
 
   return (
-    <Container maxWidth="md" sx={{ mt: { xs: 2.5, md: 4 } }}>
+    <Container maxWidth="md" sx={{ mt: { xs: 2.5, md: 4 }, mb: 8 }}>
       <Box sx={{ mb: 3 }}>
         <Typography
           variant="h4"
@@ -179,22 +286,22 @@ export const WishlistView: React.FC = () => {
         >
           ELS MEUS DESITJOS
         </Typography>
-        <Typography color="text.secondary">
-          Posa idees perquè el teu amic invisible encerti el regal de Nadal!
+        <Typography color="text.secondary" variant="body1">
+          Afegeix idees de regals que t'agradaria rebre pel sorteig.
         </Typography>
       </Box>
 
-      {/* Indicador de Pressupost i Opció de traspàs */}
+      {/* Franja de pressupost orientatiu de la família */}
       <Box
         sx={{
-          bgcolor: '#fbf6e2',
-          border: '1px solid #d4af37',
-          borderRadius: 3,
-          p: 2,
           mb: 3,
+          p: 2,
+          borderRadius: 2,
+          bgcolor: '#fffbf2',
+          border: '1.5px solid #d4af37',
           display: 'flex',
-          alignItems: 'center',
           justifyContent: 'space-between',
+          alignItems: 'center',
           flexWrap: 'wrap',
           gap: 1.5,
         }}
@@ -299,25 +406,36 @@ export const WishlistView: React.FC = () => {
             capture="environment"
             ref={cameraInputRef}
             style={{ display: 'none' }}
-            onChange={handleFileChange}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processAndUploadFile(file, false);
+            }}
           />
           <input
             type="file"
             accept="image/*"
             ref={galleryInputRef}
             style={{ display: 'none' }}
-            onChange={handleFileChange}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processAndUploadFile(file, false);
+            }}
           />
 
           {!photoUrl ? (
             <Box
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => handleDrop(e, false)}
+              onPaste={(e) => handlePasteImage(e, false)}
               sx={{
-                border: '2px dashed #c5baa8',
+                border: isDragging ? '2px dashed #1b4332' : '2px dashed #c5baa8',
                 borderRadius: 3,
                 p: { xs: 2, sm: 2.5 },
                 textAlign: 'center',
-                bgcolor: '#faf8f5',
+                bgcolor: isDragging ? '#edf5f0' : '#faf8f5',
                 mb: 2,
+                transition: 'all 0.2s ease',
               }}
             >
               {isUploading ? (
@@ -336,11 +454,11 @@ export const WishlistView: React.FC = () => {
                     Adjuntar una foto al regal (Opcional)
                   </Typography>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
-                    Fes una foto a l'aparador o tria una captura guardada al teu telèfon
+                    Fes una foto a l'aparador, tria de la galeria, arrossega un fitxer o enganxa (Ctrl+V / Cmd+V)
                   </Typography>
 
                   <Grid container spacing={1.5} justifyContent="center">
-                    <Grid item xs={12} sm={6}>
+                    <Grid item xs={12} sm={4}>
                       <Button
                         fullWidth
                         variant="outlined"
@@ -356,10 +474,10 @@ export const WishlistView: React.FC = () => {
                           '&:hover': { bgcolor: '#eef5f1', borderColor: '#1b4332' },
                         }}
                       >
-                        📸 Fer Foto (Càmera)
+                        📸 Càmera
                       </Button>
                     </Grid>
-                    <Grid item xs={12} sm={6}>
+                    <Grid item xs={12} sm={4}>
                       <Button
                         fullWidth
                         variant="outlined"
@@ -375,10 +493,54 @@ export const WishlistView: React.FC = () => {
                           '&:hover': { bgcolor: '#fffdf5', borderColor: '#d4af37' },
                         }}
                       >
-                        🖼️ Tria de la Galeria
+                        🖼️ Galeria
+                      </Button>
+                    </Grid>
+                    <Grid item xs={12} sm={4}>
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        startIcon={<LinkIcon />}
+                        onClick={() => setShowImageUrlInput(!showImageUrlInput)}
+                        sx={{
+                          py: 1.2,
+                          borderColor: '#b0a08e',
+                          color: '#555',
+                          fontWeight: 600,
+                          borderRadius: 2,
+                          bgcolor: '#ffffff',
+                        }}
+                      >
+                        🔗 URL Imatge
                       </Button>
                     </Grid>
                   </Grid>
+
+                  {showImageUrlInput && (
+                    <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        placeholder="Ex: https://domini.cat/portada-llibre.jpg"
+                        value={imageUrlDraft}
+                        onChange={(e) => setImageUrlDraft(e.target.value)}
+                      />
+                      <Button
+                        variant="contained"
+                        size="small"
+                        color="primary"
+                        onClick={() => {
+                          if (imageUrlDraft.trim()) {
+                            setPhotoUrl(imageUrlDraft.trim());
+                            setShowImageUrlInput(false);
+                            setImageUrlDraft('');
+                          }
+                        }}
+                      >
+                        Aplicar
+                      </Button>
+                    </Box>
+                  )}
                 </>
               )}
             </Box>
@@ -519,17 +681,228 @@ export const WishlistView: React.FC = () => {
                 )}
               </Box>
 
-              <IconButton
-                color="error"
-                onClick={() => deleteWishlistItem(item.id)}
-                title="Eliminar"
-              >
-                <DeleteOutlineIcon />
-              </IconButton>
+              <Tooltip title="Modificar aquest desig">
+                <IconButton
+                  color="primary"
+                  onClick={() => handleOpenEdit(item)}
+                  sx={{ border: '1px solid #1b4332', borderRadius: 1.5, p: 0.8, mr: 0.5 }}
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              <Tooltip title="Eliminar aquest desig">
+                <IconButton
+                  color="error"
+                  onClick={() => deleteWishlistItem(item.id)}
+                  sx={{ border: '1px solid #d32f2f', borderRadius: 1.5, p: 0.8 }}
+                >
+                  <DeleteOutlineIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Card>
           ))}
         </Box>
       )}
+
+      {/* Modal d'Edició de Desig */}
+      <Dialog
+        open={Boolean(editingItem)}
+        onClose={() => setEditingItem(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle sx={{ fontFamily: "'Cinzel', serif", fontWeight: 700, color: '#1b4332' }}>
+          ✏️ Modificar idea de regal
+        </DialogTitle>
+        <DialogContent dividers>
+          <TextField
+            label="Què t'agradaria? *"
+            fullWidth
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            required
+            sx={{ mb: 2, mt: 1 }}
+          />
+          <Grid container spacing={2} sx={{ mb: 2 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Preu orientatiu (€)"
+                type="number"
+                placeholder="25.00"
+                fullWidth
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Enllaç web a la botiga (Opcional)"
+                type="url"
+                placeholder="https://..."
+                fullWidth
+                value={editUrl}
+                onChange={(e) => setEditUrl(e.target.value)}
+              />
+            </Grid>
+          </Grid>
+
+          {/* Inputs ocults per a càmera i galeria a l'edició */}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            ref={editCameraInputRef}
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processAndUploadFile(file, true);
+            }}
+          />
+          <input
+            type="file"
+            accept="image/*"
+            ref={editGalleryInputRef}
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processAndUploadFile(file, true);
+            }}
+          />
+
+          {!editPhotoUrl ? (
+            <Box
+              onDragOver={(e) => { e.preventDefault(); setIsEditDragging(true); }}
+              onDragLeave={() => setIsEditDragging(false)}
+              onDrop={(e) => handleDrop(e, true)}
+              onPaste={(e) => handlePasteImage(e, true)}
+              sx={{
+                border: isEditDragging ? '2px dashed #1b4332' : '2px dashed #c5baa8',
+                borderRadius: 2,
+                p: 2,
+                textAlign: 'center',
+                bgcolor: isEditDragging ? '#edf5f0' : '#faf8f5',
+                mb: 2,
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {isEditUploading ? (
+                <Box sx={{ py: 1 }}>
+                  <CircularProgress size={24} sx={{ color: '#1b4332', mb: 1 }} />
+                  <Typography variant="body2" sx={{ color: '#1b4332', fontWeight: 600 }}>
+                    Optimizant i pujant la imatge... ✨
+                  </Typography>
+                </Box>
+              ) : (
+                <>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+                    Arrossega una foto aquí, enganxa-la (Ctrl+V / Cmd+V) o tria una opció:
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<PhotoCameraIcon />}
+                      onClick={() => editCameraInputRef.current?.click()}
+                    >
+                      Càmera
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<AddPhotoAlternateIcon />}
+                      onClick={() => editGalleryInputRef.current?.click()}
+                    >
+                      Galeria
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="text"
+                      startIcon={<LinkIcon />}
+                      onClick={() => setShowEditImageUrlInput(!showEditImageUrlInput)}
+                    >
+                      URL Imatge
+                    </Button>
+                  </Box>
+                  {showEditImageUrlInput && (
+                    <Box sx={{ mt: 1.5, display: 'flex', gap: 1 }}>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        placeholder="https://.../portada.jpg"
+                        value={editImageUrlDraft}
+                        onChange={(e) => setEditImageUrlDraft(e.target.value)}
+                      />
+                      <Button
+                        variant="contained"
+                        size="small"
+                        onClick={() => {
+                          if (editImageUrlDraft.trim()) {
+                            setEditPhotoUrl(editImageUrlDraft.trim());
+                            setShowEditImageUrlInput(false);
+                            setEditImageUrlDraft('');
+                          }
+                        }}
+                      >
+                        Afegir
+                      </Button>
+                    </Box>
+                  )}
+                </>
+              )}
+            </Box>
+          ) : (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+                p: 1.5,
+                bgcolor: '#f4efe6',
+                borderRadius: 2,
+                border: '1px solid #dfd5c4',
+                mb: 2,
+              }}
+            >
+              <Box
+                component="img"
+                src={editPhotoUrl}
+                alt="Foto"
+                sx={{ width: 50, height: 50, borderRadius: 1.5, objectFit: 'cover' }}
+              />
+              <Typography variant="body2" sx={{ flex: 1, fontWeight: 700 }}>
+                📷 Foto adjuntada
+              </Typography>
+              <IconButton size="small" onClick={() => setEditPhotoUrl(null)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
+          )}
+
+          <TextField
+            label="Comentaris o detalls (Opcional)"
+            placeholder="Talla M, color blau fosc..."
+            fullWidth
+            multiline
+            rows={2}
+            value={editNotes}
+            onChange={(e) => setEditNotes(e.target.value)}
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setEditingItem(null)} color="inherit">
+            Cancel·lar
+          </Button>
+          <Button
+            onClick={handleSaveEdit}
+            variant="contained"
+            color="secondary"
+            disabled={!editTitle.trim() || isLoading}
+          >
+            Desar canvis 💾
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
 };

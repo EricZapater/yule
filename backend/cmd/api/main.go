@@ -72,7 +72,10 @@ func main() {
 	drawService := draw.NewService(drawRepo, editionService, drawEngine, appMailer)
 	drawHandler := draw.NewHandler(drawService)
 
-	uploadDir := filepath.Join(".", "uploads", "photos")
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = filepath.Join(".", "uploads", "photos")
+	}
 	uploadHandler := upload.NewHandler(uploadDir)
 
 	router := gin.New()

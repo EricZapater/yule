@@ -47,6 +47,16 @@ interface YuleState {
     image_url?: string | null;
     notes?: string | null;
   }) => Promise<boolean>;
+  updateWishlistItem: (
+    id: string,
+    data: {
+      title: string;
+      price_estimated?: number | null;
+      url?: string | null;
+      image_url?: string | null;
+      notes?: string | null;
+    }
+  ) => Promise<boolean>;
   deleteWishlistItem: (id: string) => Promise<void>;
   fetchAssignment: () => Promise<void>;
   markItemPurchased: (itemId: string, isPurchased: boolean) => Promise<void>;
@@ -250,6 +260,27 @@ export const useYuleStore = create<YuleState>((set, get) => ({
       return true;
     } catch {
       set({ isLoading: false, error: 'Error desant el regal a la llista' });
+      return false;
+    }
+  },
+
+  updateWishlistItem: async (id, data) => {
+    try {
+      set({ isLoading: true, error: null });
+      const res = await yuleApi.updateWishlistItem(id, data);
+      set((state) => ({
+        myWishlist: state.myWishlist.map((item) => (item.id === id ? res.data : item)),
+        isLoading: false,
+      }));
+      return true;
+    } catch (err: any) {
+      set({
+        isLoading: false,
+        error:
+          err.response?.data?.error ||
+          err.response?.data?.message ||
+          "Error actualitzant l'article de la llista",
+      });
       return false;
     }
   },
