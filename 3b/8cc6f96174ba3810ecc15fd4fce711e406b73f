@@ -1,0 +1,32 @@
+backend/cmd/api/main.go
+  h_42175f19913982 153
+backend/internal/draw/handler.go
+  h_42175f19913982 115-123
+backend/internal/draw/model.go
+  h_42175f19913982 34-48
+backend/internal/draw/service.go
+  h_42175f19913982 203-276
+contracts/amic-invisible.openapi.yaml
+  h_42175f19913982 639-676
+frontend/src/modules/amic-invisibles/api.ts
+  h_42175f19913982 10,106
+frontend/src/modules/amic-invisibles/store.ts
+  h_42175f19913982 10,77,452-469
+frontend/src/modules/amic-invisibles/types.ts
+  h_42175f19913982 69-83
+frontend/src/modules/amic-invisibles/views/AdminDashboardView.tsx
+  h_42175f19913982 29,48-49,53,77,85-89,228-235,589-611,1215-1333
+frontend/src/modules/amic-invisibles/views/AdminIncompatibilitiesView.tsx
+  h_42175f19913982 24-28,33-35,38,50,57-69,200-221,385-503
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3b8cc6f96174ba3810ecc15fd4fce711e406b73f",
+  "prompts": {},
+  "humans": {
+    "h_42175f19913982": {
+      "author": "Èric Zapater <ericzm@ext.inditex.com>"
+    }
+  }
+}
