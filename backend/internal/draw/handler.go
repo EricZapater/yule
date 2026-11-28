@@ -112,3 +112,12 @@ func (h *Handler) ResetDraw(c *gin.Context) {
 	})
 }
 
+func (h *Handler) SimulateDraw(c *gin.Context) {
+	resp, err := h.service.SimulateDraw()
+	if err != nil {
+		shared.RespondError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Error simulant el sorteig: "+err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+

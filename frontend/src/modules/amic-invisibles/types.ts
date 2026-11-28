@@ -66,6 +66,21 @@ export interface ViabilityCheckResponse {
   reason?: string | null;
 }
 
+export interface SimulatedPair {
+  giver_id: string;
+  giver_name: string;
+  receiver_id: string;
+  receiver_name: string;
+}
+
+export interface DrawSimulationResponse {
+  viable: boolean;
+  message: string;
+  participants_count: number;
+  rules_count: number;
+  pairings: SimulatedPair[];
+}
+
 export interface SystemLogEntry {
   id: string;
   timestamp: string;

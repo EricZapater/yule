@@ -31,3 +31,18 @@ type AssignmentResponse struct {
 type MarkPurchasedInput struct {
 	IsPurchased bool `json:"is_purchased"`
 }
+
+type SimulatedPair struct {
+	GiverID      string `json:"giver_id"`
+	GiverName    string `json:"giver_name"`
+	ReceiverID   string `json:"receiver_id"`
+	ReceiverName string `json:"receiver_name"`
+}
+
+type DrawSimulationResponse struct {
+	Viable            bool            `json:"viable"`
+	Message           string          `json:"message"`
+	ParticipantsCount int             `json:"participants_count"`
+	RulesCount        int             `json:"rules_count"`
+	Pairings          []SimulatedPair `json:"pairings"`
+}

@@ -636,6 +636,44 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /draw/simulate:
+    post:
+      summary: (Admin) Simular el sorteig secret en memòria sense persistir a la BBDD ni enviar notificacions
+      operationId: simulateDraw
+      responses:
+        '200':
+          description: Simulació del sorteig generada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  viable:
+                    type: boolean
+                  message:
+                    type: string
+                  participants_count:
+                    type: integer
+                  rules_count:
+                    type: integer
+                  pairings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        giver_id:
+                          type: string
+                          format: uuid
+                        giver_name:
+                          type: string
+                        receiver_id:
+                          type: string
+                          format: uuid
+                        receiver_name:
+                          type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /draw/notify:
     post:
       summary: (Admin) Reenviar les notificacions per correu de les assignacions actuals

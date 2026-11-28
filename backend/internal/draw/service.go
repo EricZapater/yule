@@ -200,3 +200,77 @@ func (s *Service) ResetDraw() error {
 	return s.repo.ResetAssignmentsTransactional(currentEd.ID)
 }
 
+// SimulateDraw executa una simulació del sorteig en memòria sense persistir a la BBDD ni enviar correus.
+func (s *Service) SimulateDraw() (*DrawSimulationResponse, error) {
+	currentEd, err := s.editionService.GetCurrentEdition()
+	if err != nil {
+		return nil, err
+	}
+
+	participants, _, err := s.repo.GetActiveParticipantsWithEmail(currentEd.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	rules, err := s.repo.GetIncompatibilityRules(currentEd.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(participants) < 3 {
+		return &DrawSimulationResponse{
+			Viable:            false,
+			Message:           "Cal un mínim de 3 participants actius per fer la simulació",
+			ParticipantsCount: len(participants),
+			RulesCount:        len(rules),
+			Pairings:          []SimulatedPair{},
+		}, nil
+	}
+
+	viable, reason := s.engine.CheckViability(participants, rules)
+	if !viable {
+		return &DrawSimulationResponse{
+			Viable:            false,
+			Message:           reason,
+			ParticipantsCount: len(participants),
+			RulesCount:        len(rules),
+			Pairings:          []SimulatedPair{},
+		}, nil
+	}
+
+	results, err := s.engine.Draw(participants, rules)
+	if err != nil {
+		return &DrawSimulationResponse{
+			Viable:            false,
+			Message:           "No s'ha pogut trobar una solució viable: " + err.Error(),
+			ParticipantsCount: len(participants),
+			RulesCount:        len(rules),
+			Pairings:          []SimulatedPair{},
+		}, nil
+	}
+
+	nameByID := make(map[string]string)
+	for _, p := range participants {
+		nameByID[p.ID] = p.Name
+	}
+
+	pairings := make([]SimulatedPair, len(results))
+	for i, r := range results {
+		pairings[i] = SimulatedPair{
+			GiverID:      r.GiverID,
+			GiverName:    nameByID[r.GiverID],
+			ReceiverID:   r.ReceiverID,
+			ReceiverName: nameByID[r.ReceiverID],
+		}
+	}
+
+	return &DrawSimulationResponse{
+		Viable:            true,
+		Message:           "Simulació completada amb èxit! Totes les restriccions s'han respectat al 100%.",
+		ParticipantsCount: len(participants),
+		RulesCount:        len(rules),
+		Pairings:          pairings,
+	}, nil
+}
+
+

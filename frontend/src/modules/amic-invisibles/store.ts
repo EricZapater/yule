@@ -7,6 +7,7 @@ import {
   MemberAdminView,
   Incompatibility,
   ViabilityCheckResponse,
+  DrawSimulationResponse,
 } from './types';
 import { yuleApi } from './api';
 
@@ -73,6 +74,7 @@ interface YuleState {
   ) => Promise<boolean>;
   deleteIncompatibility: (id: string) => Promise<void>;
   executeDraw: () => Promise<boolean>;
+  simulateDraw: () => Promise<DrawSimulationResponse | null>;
   resetDraw: () => Promise<boolean>;
   notifyDraw: () => Promise<number>;
 }
@@ -444,6 +446,24 @@ export const useYuleStore = create<YuleState>((set, get) => ({
     } catch {
       set({ isLoading: false });
       return false;
+    }
+  },
+
+  simulateDraw: async () => {
+    try {
+      set({ isLoading: true });
+      const res = await yuleApi.simulateDraw();
+      set({ isLoading: false });
+      return res.data;
+    } catch (err: any) {
+      set({
+        isLoading: false,
+        error:
+          err.response?.data?.error ||
+          err.response?.data?.message ||
+          'Error executant la simulació',
+      });
+      return null;
     }
   },
 

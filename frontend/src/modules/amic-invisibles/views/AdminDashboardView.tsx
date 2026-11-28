@@ -26,6 +26,7 @@ import {
   Checkbox,
   Switch,
   Tooltip,
+  CircularProgress,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
@@ -44,10 +45,12 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import TerminalIcon from '@mui/icons-material/Terminal';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import ScienceIcon from '@mui/icons-material/Science';
+import CloseIcon from '@mui/icons-material/Close';
 import { useNavigate } from 'react-router-dom';
 import { useYuleStore } from '../store';
 import { yuleApi } from '../api';
-import { SystemLogEntry } from '../types';
+import { SystemLogEntry, DrawSimulationResponse } from '../types';
 
 export const AdminDashboardView: React.FC = () => {
   const navigate = useNavigate();
@@ -71,12 +74,18 @@ export const AdminDashboardView: React.FC = () => {
     deleteEdition,
     resetDraw,
     executeDraw,
+    simulateDraw,
     notifyDraw,
   } = useYuleStore();
 
   const [openInviteModal, setOpenInviteModal] = useState(false);
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberEmail, setNewMemberEmail] = useState('');
+
+  // Modal de Simulació de Sorteig
+  const [openSimulationModal, setOpenSimulationModal] = useState(false);
+  const [simulationResult, setSimulationResult] = useState<DrawSimulationResponse | null>(null);
+  const [isSimulating, setIsSimulating] = useState(false);
 
   // Modal d'Edició del Mestre de Sorteig
   const [openEditionModal, setOpenEditionModal] = useState(false);
@@ -214,6 +223,14 @@ export const AdminDashboardView: React.FC = () => {
     } else {
       alert("No s'ha pogut executar el sorteig. Comprova que hi hagi un mínim de 3 membres i que les regles siguin viables.");
     }
+  };
+
+  const handleSimulateDraw = async () => {
+    setIsSimulating(true);
+    setOpenSimulationModal(true);
+    const result = await simulateDraw();
+    setSimulationResult(result);
+    setIsSimulating(false);
   };
 
   const handleResendDrawEmails = async () => {
@@ -567,6 +584,29 @@ export const AdminDashboardView: React.FC = () => {
               }}
             >
               {currentEdition?.status === 'drawn' ? 'REPETIR EL SORTEIG 🎲' : 'EXECUTAR EL SORTEIG 🎲'}
+            </Button>
+
+            <Button
+              variant="outlined"
+              color="primary"
+              size="medium"
+              fullWidth
+              startIcon={<ScienceIcon />}
+              onClick={handleSimulateDraw}
+              disabled={isLoading || activeMembers.length < 3}
+              sx={{
+                mt: 1.5,
+                py: 1.3,
+                fontSize: '14px',
+                fontWeight: 700,
+                borderColor: '#1b4332',
+                color: '#1b4332',
+                bgcolor: '#f4faf6',
+                borderWidth: '1.5px',
+                '&:hover': { bgcolor: '#e3f2ea', borderColor: '#1b4332', borderWidth: '1.5px' },
+              }}
+            >
+              Simular Sorteig (Sense Notificar) 🧪
             </Button>
 
             {currentEdition?.status === 'drawn' && (
@@ -1167,6 +1207,125 @@ export const AdminDashboardView: React.FC = () => {
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setOpenLogsModal(false)} variant="contained" sx={{ bgcolor: '#1b4332' }}>
+            Tancar
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* =========================================================================
+          MODAL: SIMULACIÓ DEL SORTEIG (NOMÉS ADMIN)
+          ========================================================================= */}
+      <Dialog
+        open={openSimulationModal}
+        onClose={() => setOpenSimulationModal(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle
+          sx={{
+            fontFamily: "'Cinzel', serif",
+            fontWeight: 800,
+            color: '#1b4332',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <span>🧪</span> Simulació de Sorteig
+          </Box>
+          <IconButton size="small" onClick={() => setOpenSimulationModal(false)}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2 }}>
+            Aquesta simulació s'executa només en memòria per validar les regles. <strong>No es guarda a la base de dades ni s'envia cap correu ni notificació a la família.</strong>
+          </Alert>
+
+          {isSimulating ? (
+            <Box sx={{ textAlign: 'center', py: 4 }}>
+              <CircularProgress sx={{ color: '#1b4332', mb: 2 }} />
+              <Typography variant="body1" sx={{ fontWeight: 600, color: '#1b4332' }}>
+                Executant el motor d'assignació aleatòria...
+              </Typography>
+            </Box>
+          ) : simulationResult ? (
+            <Box>
+              {simulationResult.viable ? (
+                <>
+                  <Box
+                    sx={{
+                      p: 1.5,
+                      mb: 2,
+                      borderRadius: 2,
+                      bgcolor: '#e8f5e9',
+                      border: '1px solid #c8e6c9',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 1,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#2e7d32' }}>
+                        ✅ Simulació Viable i 100% Correcta
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {simulationResult.participants_count} participants • {simulationResult.rules_count} incompatibilitats verificades
+                      </Typography>
+                    </Box>
+                    <Chip label="Cap incompatibilitat trencada" size="small" color="success" />
+                  </Box>
+
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: '#143226' }}>
+                    Parelles generades en aquesta tirada:
+                  </Typography>
+
+                  <TableContainer sx={{ border: '1px solid #e0d8c8', borderRadius: 2, mb: 2 }}>
+                    <Table size="small">
+                      <TableHead sx={{ bgcolor: '#faf7f2' }}>
+                        <TableRow>
+                          <TableCell sx={{ fontWeight: 700 }}>Qui regala (Amic Secret)</TableCell>
+                          <TableCell align="center" sx={{ fontWeight: 700 }}>➔</TableCell>
+                          <TableCell sx={{ fontWeight: 700 }}>A qui li fa el regal</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {simulationResult.pairings.map((pair, idx) => (
+                          <TableRow key={idx} hover sx={{ '&:nth-of-type(even)': { bgcolor: '#fdfbf7' } }}>
+                            <TableCell sx={{ fontWeight: 600 }}>{pair.giver_name}</TableCell>
+                            <TableCell align="center" sx={{ color: '#d4af37' }}>🎁</TableCell>
+                            <TableCell sx={{ fontWeight: 600, color: '#1b4332' }}>{pair.receiver_name}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </>
+              ) : (
+                <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    ❌ Sorteig Inviable amb les regles actuals
+                  </Typography>
+                  <Typography variant="body2">{simulationResult.message}</Typography>
+                </Alert>
+              )}
+            </Box>
+          ) : null}
+        </DialogContent>
+        <DialogActions sx={{ p: 2, justifyContent: 'space-between' }}>
+          <Button
+            variant="outlined"
+            color="primary"
+            startIcon={<CasinoIcon />}
+            onClick={handleSimulateDraw}
+            disabled={isSimulating}
+          >
+            Tornar a simular 🎲
+          </Button>
+          <Button onClick={() => setOpenSimulationModal(false)} variant="contained" color="inherit">
             Tancar
           </Button>
         </DialogActions>

@@ -150,6 +150,7 @@ func main() {
 				adminGroup.GET("/incompatibilities/check-viability", incompHandler.CheckViability)
 
 				adminGroup.POST("/draw", drawHandler.ExecuteDraw)
+				adminGroup.POST("/draw/simulate", drawHandler.SimulateDraw)
 				adminGroup.DELETE("/draw", drawHandler.ResetDraw)
 				adminGroup.POST("/draw/notify", drawHandler.NotifyAssignments)
 
