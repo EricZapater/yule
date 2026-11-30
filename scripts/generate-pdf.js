@@ -43,7 +43,7 @@ async function generatePDF() {
   }
 
   // --- PÀGINA 1: Introducció & Pas 1 (Registre) ---
-  addHeader("🎄 YULE - L'Amic Invisible Familiar", 'Guia pas a pas per a familiars (Pàgina 1 de 4)');
+  addHeader("🎄 YULE - L'Amic Invisible Familiar", 'Guia pas a pas per a familiars (Pàgina 1 de 5)');
 
   let y = 35;
   doc.setTextColor(27, 67, 50);
@@ -72,11 +72,11 @@ async function generatePDF() {
     doc.addImage(img1Data, 'JPEG', margin + 15, y, contentWidth - 30, 140);
   }
 
-  addFooter(1, 4);
+  addFooter(1, 5);
 
   // --- PÀGINA 2: Pas 2 (Tornar a entrar amb Magic Link) ---
   doc.addPage();
-  addHeader("🔑 Accés sense contrasenya (Magic Link)", 'Com tornar a entrar a la teva sessió (Pàgina 2 de 4)');
+  addHeader("🔑 Accés sense contrasenya (Magic Link)", 'Com tornar a entrar a la teva sessió (Pàgina 2 de 5)');
 
   y = 35;
   doc.setTextColor(27, 67, 50);
@@ -105,11 +105,11 @@ async function generatePDF() {
     doc.addImage(img2Data, 'JPEG', margin + 15, y, contentWidth - 30, 140);
   }
 
-  addFooter(2, 4);
+  addFooter(2, 5);
 
   // --- PÀGINA 3: Pas 3 (La meva llista de desitjos) ---
   doc.addPage();
-  addHeader("🎁 La teva Llista de Desitjos", 'Com indicar idees de regal a qui et toqui (Pàgina 3 de 4)');
+  addHeader("🎁 La teva Llista de Desitjos", 'Com indicar idees de regal a qui et toqui (Pàgina 3 de 5)');
 
   y = 35;
   doc.setTextColor(27, 67, 50);
@@ -139,11 +139,11 @@ async function generatePDF() {
     doc.addImage(img4Data, 'JPEG', margin + 5, y, contentWidth - 10, 130);
   }
 
-  addFooter(3, 4);
+  addFooter(3, 5);
 
   // --- PÀGINA 4: Pas 4 (El sorteig i notificacions) ---
   doc.addPage();
-  addHeader("🎉 El Sorteig i la teva Persona Assignada", 'Què rebràs quan se celebri el sorteig (Pàgina 4 de 4)');
+  addHeader("🎉 El Sorteig i la teva Persona Assignada", 'Què rebràs quan se celebri el sorteig (Pàgina 4 de 5)');
 
   y = 35;
   doc.setTextColor(27, 67, 50);
@@ -177,7 +177,50 @@ async function generatePDF() {
     doc.addImage(img3Data, 'JPEG', margin + 5, y, contentWidth - 10, 115);
   }
 
-  addFooter(4, 4);
+  addFooter(4, 5);
+
+  // --- PÀGINA 5: Pas 5 (Compartir Llista de Desitjos / Shared Wishlist) ---
+  doc.addPage();
+  addHeader("🔗 Compartir la teva Llista de Desitjos", 'Enllaços màgics per aniversaris o celebracions (Pàgina 5 de 5)');
+
+  y = 35;
+  doc.setTextColor(27, 67, 50);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text("5. Com compartir la teva llista fora de l'Amic Invisible", margin, y);
+
+  y += 6;
+  doc.setTextColor(60, 60, 60);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  const step5Text = [
+    "Et pregunten sovint què vols pel teu aniversari o per Reis? Ara pots compartir la teva",
+    "llista de desitjos amb qualsevol persona mitjançant un enllaç màgic públic temporal:",
+    "",
+    "1. A la pestanya 'La meva llista 🎁', prem el botó verd 'Compartir Llista 🔗'.",
+    "2. Tria el títol (ex: 'El meu aniversari 🎂') i la caducitat de l'enllaç (1, 3, 7, 14, 30 o 90 dies).",
+    "3. Prem 'Generar Enllaç Màgic 🪄'.",
+    "",
+    "Què podran fer els teus amics o familiars quan rebin l'enllaç?",
+    "",
+    "• Accés directe sense compte ni contrasenya:",
+    "  Podran obrir la teva llista directament des del mòbil o l'ordinador per consultar totes",
+    "  les idees, fotos, preus estimats i enllaços directes a botigues.",
+    "",
+    "• Rebre la llista al seu correu electrònic:",
+    "  Només posant el seu email, rebran un resum complet i elegant a la seva bústia.",
+    "",
+    "• Reserva de regals per evitar duplicats:",
+    "  Qualsevol visitant pot prémer 'Reservar aquest regal' (posant el seu nom o de manera",
+    "  anònima) per avisar els altres que ja està comprat i que ningú regali el mateix!",
+    "",
+    "• Control total i privacitat:",
+    "  Des de la teva pestanya de desitjos pots veure quantes visites ha tingut cada enllaç",
+    "  i pots eliminar-lo o cancel·lar-lo en qualsevol moment.",
+  ];
+  doc.text(step5Text, margin, y);
+
+  addFooter(5, 5);
 
   // Desar el fitxer PDF a frontend/public/guia-familiar.pdf
   const outputPath = path.join(__dirname, '../frontend/public/guia-familiar.pdf');

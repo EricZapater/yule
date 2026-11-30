@@ -307,6 +307,68 @@ export const GuiaView: React.FC = () => {
         </Box>
       </Card>
 
+      {/* =========================================================================
+          PAS 5: COMPARTIR LA LLISTA FORA DE L'AMIC INVISIBLE (NOVA FUNCIONALITAT)
+          ========================================================================= */}
+      <Card sx={{ p: { xs: 2.5, md: 3.5 }, mb: 4, borderRadius: 3, border: '1.5px solid #2C5E3B', bgcolor: '#fafdfa' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+          <Chip label="NOU ✨ PAS 5" color="success" sx={{ fontWeight: 800, bgcolor: '#2C5E3B' }} />
+          <Typography variant="h5" sx={{ fontFamily: "'Cinzel', serif", fontWeight: 700, color: '#143226' }}>
+            Compartir la teva llista amb amics o familiars (Aniversaris o celebracions) 🔗
+          </Typography>
+        </Box>
+
+        <Typography variant="body1" sx={{ color: '#334155', mb: 2, lineHeight: 1.7 }}>
+          Et pregunten sovint <em>"Què vols pel teu aniversari?"</em> o <em>"Què necessites per Reis?"</em>? Ara pots compartir la teva llista de desitjos amb qualsevol persona mitjançant un <strong>enllaç màgic públic temporal</strong>:
+        </Typography>
+
+        <Box component="ol" sx={{ pl: 3, mb: 2.5, color: '#475569', lineHeight: 1.8 }}>
+          <li>Vés a la pestanya <strong>"La meva llista 🎁"</strong> de l'aplicació.</li>
+          <li>A la part superior, prem el botó verd <strong>"Compartir Llista 🔗"</strong>.</li>
+          <li>
+            Tria el <strong>títol de la llista</strong> (ex: <em>El meu aniversari 🎂</em>) i la <strong>caducitat de l'enllaç</strong> (1, 3, 7, 14, 30 o 90 dies).
+          </li>
+          <li>Prem <strong>"Generar Enllaç Màgic 🪄"</strong>.</li>
+        </Box>
+
+        <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
+          <Grid item xs={12} sm={4}>
+            <Box sx={{ p: 2, bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #d1fae5', height: '100%' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#065f46', mb: 0.5 }}>
+                📲 Comparteix per WhatsApp
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Pots enviar l'enllaç directament per WhatsApp amb un missatge predeterminat amb un sol clic.
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Box sx={{ p: 2, bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #e0e7ff', height: '100%' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#3730a3', mb: 0.5 }}>
+                ✉️ Enviament al correu
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Qui rebi l'enllaç pot introduir el seu correu i rebrà a l'instant un resum complet amb totes les fotos i botigues.
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Box sx={{ p: 2, bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #fef3c7', height: '100%' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#92400e', mb: 0.5 }}>
+                🎁 Reserva de regals
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Els amics poden marcar un regal com a "Reservat" (amb el seu nom o anònimament) perquè ningú compri el mateix per duplicat!
+              </Typography>
+            </Box>
+          </Grid>
+        </Grid>
+
+        <Alert severity="success" sx={{ borderRadius: 2 }}>
+          🔒 <strong>Sense registre:</strong> Els teus amics o familiars podran obrir la teva llista des del mòbil sense haver de crear cap compte ni tenir cap contrasenya. A més, pots eliminar o cancel·lar l'enllaç en qualsevol moment!
+        </Alert>
+      </Card>
+
       {/* Botó final d'acció */}
       <Box sx={{ textAlign: 'center', mt: 4, '@media print': { display: 'none' } }}>
         <Button
