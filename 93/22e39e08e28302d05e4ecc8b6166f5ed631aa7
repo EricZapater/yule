@@ -1,0 +1,16 @@
+frontend/src/modules/amic-invisibles/views/GuiaView.tsx
+  h_42175f19913982 310-371
+scripts/generate-pdf.js
+  h_42175f19913982 46,75,79,108,112,142,146,180-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9322e39e08e28302d05e4ecc8b6166f5ed631aa7",
+  "prompts": {},
+  "humans": {
+    "h_42175f19913982": {
+      "author": "Èric Zapater <ericzm@ext.inditex.com>"
+    }
+  }
+}
