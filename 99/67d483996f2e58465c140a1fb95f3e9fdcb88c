@@ -1,0 +1,42 @@
+backend/cmd/api/main.go
+  h_42175f19913982 64,114-118,132-136
+backend/internal/db/migrate.go
+  h_42175f19913982 27-54
+backend/internal/db/migrations/000001_init_schema.up.sql
+  h_42175f19913982 92-117
+backend/internal/mailer/mailer.go
+  h_42175f19913982 276-387
+backend/internal/wishlist/handler.go
+  h_42175f19913982 132-279
+backend/internal/wishlist/model.go
+  h_42175f19913982 26-64
+backend/internal/wishlist/repository.go
+  h_42175f19913982 6-7,119-247
+backend/internal/wishlist/service.go
+  h_42175f19913982 5-8,10-18,21-24,29,32,36-43,45,90-199
+contracts/amic-invisible.openapi.yaml
+  h_42175f19913982 469-608
+frontend/src/modules/amic-invisibles/api.ts
+  h_42175f19913982 11-12,67-83
+frontend/src/modules/amic-invisibles/store.ts
+  h_42175f19913982 11,25,46-48,97,501-538
+frontend/src/modules/amic-invisibles/types.ts
+  h_42175f19913982 33-57
+frontend/src/modules/amic-invisibles/views/SharedWishlistView.tsx
+  h_42175f19913982 1-676
+frontend/src/modules/amic-invisibles/views/WishlistView.tsx
+  h_42175f19913982 18-23,31-33,119-122,125-132,166-194,373-400,974-1229
+frontend/src/router/index.tsx
+  h_42175f19913982 10,29-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9967d483996f2e58465c140a1fb95f3e9fdcb88c",
+  "prompts": {},
+  "humans": {
+    "h_42175f19913982": {
+      "author": "Èric Zapater <ericzm@ext.inditex.com>"
+    }
+  }
+}
