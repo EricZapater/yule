@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS assignments (
 -- Edició inicial per defecte (Nadal 2026)
 INSERT INTO editions (id, year, name, budget_limit, status) VALUES
 ('e0000000-0000-0000-0000-000000002026', 2026, 'Nadal 2026', 30.00, 'wishlists_open')
-ON CONFLICT (year) DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS purchased_items (
     giver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

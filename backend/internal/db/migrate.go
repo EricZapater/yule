@@ -14,11 +14,11 @@ import (
 func AutoMigrate(conn *sql.DB, migrationFile string) error {
 	content, err := os.ReadFile(migrationFile)
 	if err != nil {
-		return fmt.Errorf("error llegint fitxer de migració %s: %w", migrationFile, err)
-	}
-
-	if _, err := conn.Exec(string(content)); err != nil {
-		return fmt.Errorf("error executant migració: %w", err)
+		log.Printf("⚠️ Avís llegint fitxer de migració %s: %v", migrationFile, err)
+	} else {
+		if _, err := conn.Exec(string(content)); err != nil {
+			log.Printf("⚠️ Avís executant fitxer de migració: %v (continuant amb migracions idempotents)", err)
+		}
 	}
 
 	// Migració idempotent: eliminar la restricció UNIQUE d'editions.year per permetre crear múltiples sortejos
@@ -50,7 +50,10 @@ func AutoMigrate(conn *sql.DB, migrationFile string) error {
 		CREATE INDEX IF NOT EXISTS idx_shared_wishlists_user ON shared_wishlists(user_id);
 		CREATE INDEX IF NOT EXISTS idx_sw_reservations ON shared_wishlist_reservations(token, item_id);
 	`
-	_, _ = conn.Exec(sharedWishlistsTables)
+	if _, err := conn.Exec(sharedWishlistsTables); err != nil {
+		log.Printf("❌ Error crític creant taules de shared_wishlists: %v", err)
+		return fmt.Errorf("error creant taules shared_wishlists: %w", err)
+	}
 
 	return nil
 }
@@ -61,7 +64,7 @@ func SeedInitialData(conn *sql.DB) error {
 	seedEdition := `
 		INSERT INTO editions (id, year, name, budget_limit, status) VALUES
 		('e0000000-0000-0000-0000-000000002026', 2026, 'Nadal 2026', 30.00, 'wishlists_open')
-		ON CONFLICT (year) DO NOTHING;
+		ON CONFLICT (id) DO NOTHING;
 	`
 	if _, err := conn.Exec(seedEdition); err != nil {
 		return err
