@@ -466,6 +466,146 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /wishlist/share-links:
+    get:
+      summary: Llistar els enllaços màgics actius de compartir creats per l'usuari
+      operationId: listMyShareLinks
+      responses:
+        '200':
+          description: Llistat d'enllaços màgics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    token:
+                      type: string
+                    title:
+                      type: string
+                    expires_at:
+                      type: string
+                      format: date-time
+                    views_count:
+                      type: integer
+                    created_at:
+                      type: string
+                      format: date-time
+                    share_url:
+                      type: string
+    post:
+      summary: Crear un nou enllaç màgic de compartir la llista amb caducitat
+      operationId: createShareLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: "El meu aniversari"
+                expires_days:
+                  type: integer
+                  example: 7
+      responses:
+        '201':
+          description: Enllaç màgic creat
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /wishlist/share-links/{id}:
+    delete:
+      summary: Revocar o eliminar un enllaç màgic de compartir
+      operationId: deleteShareLink
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Enllaç revocat
+
+  /shared-wishlist/{token}:
+    get:
+      summary: (Públic) Consultar una llista de desitjos compartida mitjançant el seu token
+      operationId: getSharedWishlist
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalls de la llista compartida
+        '404':
+          description: Enllaç no trobat o revocat
+
+  /shared-wishlist/{token}/send-email:
+    post:
+      summary: (Públic) Enviar la llista de desitjos al correu electrònic indicat
+      operationId: sendSharedWishlistEmail
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Correu enviat
+
+  /shared-wishlist/{token}/items/{item_id}/reserve:
+    post:
+      summary: (Públic) Marcar o desmarcar un regal com a reservat/pensat
+      operationId: reserveSharedItem
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reserved_by:
+                  type: string
+      responses:
+        '200':
+          description: Estat de reserva actualitzat
+
   /upload:
     post:
       summary: Pujada d'imatge (foto càmera mòbil o fitxer des del PC)

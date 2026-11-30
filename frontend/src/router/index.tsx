@@ -7,6 +7,7 @@ import { AdminDashboardView } from '../modules/amic-invisibles/views/AdminDashbo
 import { AdminIncompatibilitiesView } from '../modules/amic-invisibles/views/AdminIncompatibilitiesView';
 import { LoginView } from '../modules/amic-invisibles/views/LoginView';
 import { GuiaView } from '../modules/amic-invisibles/views/GuiaView';
+import { SharedWishlistView } from '../modules/amic-invisibles/views/SharedWishlistView';
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const token = localStorage.getItem('yule_auth_token');
@@ -24,6 +25,14 @@ export const router = createBrowserRouter([
   {
     path: '/guia',
     element: <GuiaView />,
+  },
+  {
+    path: '/compartir/:token',
+    element: <SharedWishlistView />,
+  },
+  {
+    path: '/w/:token',
+    element: <SharedWishlistView />,
   },
   {
     path: '/',

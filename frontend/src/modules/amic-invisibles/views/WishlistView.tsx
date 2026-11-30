@@ -15,6 +15,12 @@ import {
   DialogContent,
   DialogActions,
   Tooltip,
+  MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
+  Chip,
+  Paper,
 } from '@mui/material';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
@@ -22,6 +28,9 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
 import CloseIcon from '@mui/icons-material/Close';
 import LinkIcon from '@mui/icons-material/Link';
+import ShareIcon from '@mui/icons-material/Share';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { useYuleStore } from '../store';
 import { yuleApi } from '../api';
 import { WishlistItem } from '../types';
@@ -107,7 +116,19 @@ export const WishlistView: React.FC = () => {
     updateWishlistItem,
     deleteWishlistItem,
     copyPreviousWishlist,
+    shareLinks,
+    fetchShareLinks,
+    createShareLink,
+    deleteShareLink,
   } = useYuleStore();
+
+  // Estat del modal de compartir llista
+  const [openShareDialog, setOpenShareDialog] = useState(false);
+  const [shareTitle, setShareTitle] = useState('La meva llista de desitjos 🎁');
+  const [shareDays, setShareDays] = useState(7);
+  const [isCreatingShare, setIsCreatingShare] = useState(false);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
+  const [shareSuccessUrl, setShareSuccessUrl] = useState<string | null>(null);
 
   // Formulari de creació
   const [title, setTitle] = useState('');
@@ -141,6 +162,35 @@ export const WishlistView: React.FC = () => {
     fetchEdition();
     fetchMyWishlist();
   }, [fetchEdition, fetchMyWishlist]);
+
+  useEffect(() => {
+    if (openShareDialog) {
+      fetchShareLinks();
+    }
+  }, [openShareDialog, fetchShareLinks]);
+
+  const handleCreateShareLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shareTitle.trim()) return;
+
+    try {
+      setIsCreatingShare(true);
+      const res = await createShareLink(shareTitle.trim(), shareDays);
+      if (res) {
+        const fullUrl = `${window.location.origin}/compartir/${res.token}`;
+        setShareSuccessUrl(fullUrl);
+      }
+    } finally {
+      setIsCreatingShare(false);
+    }
+  };
+
+  const handleCopyLinkText = (token: string, id: string) => {
+    const fullUrl = `${window.location.origin}/compartir/${token}`;
+    navigator.clipboard.writeText(fullUrl);
+    setCopiedLinkId(id);
+    setTimeout(() => setCopiedLinkId(null), 2500);
+  };
 
   const processAndUploadFile = async (rawFile: File, isEdit = false) => {
     try {
@@ -320,16 +370,34 @@ export const WishlistView: React.FC = () => {
           </Typography>
         </Box>
 
-        <Button
-          variant="outlined"
-          color="warning"
-          size="small"
-          onClick={handleCopyPrevious}
-          disabled={isLoading}
-          sx={{ fontSize: '12px', fontWeight: 700 }}
-        >
-          📋 Traspassar desitjos d'edicions anteriors
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <Button
+            variant="contained"
+            size="small"
+            onClick={() => setOpenShareDialog(true)}
+            startIcon={<ShareIcon />}
+            sx={{
+              fontSize: '12px',
+              fontWeight: 700,
+              backgroundColor: '#2C5E3B',
+              '&:hover': { backgroundColor: '#1E4027' },
+              textTransform: 'none',
+              borderRadius: 1.5,
+            }}
+          >
+            Compartir Llista 🔗
+          </Button>
+          <Button
+            variant="outlined"
+            color="warning"
+            size="small"
+            onClick={handleCopyPrevious}
+            disabled={isLoading}
+            sx={{ fontSize: '12px', fontWeight: 700 }}
+          >
+            📋 Traspassar desitjos d'edicions anteriors
+          </Button>
+        </Box>
       </Box>
 
       {feedbackMsg && (
@@ -900,6 +968,262 @@ export const WishlistView: React.FC = () => {
             disabled={!editTitle.trim() || isLoading}
           >
             Desar canvis 💾
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Modal de Compartir Llista amb Enllaç Màgic */}
+      <Dialog
+        open={openShareDialog}
+        onClose={() => setOpenShareDialog(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 800, color: '#1E4027', pb: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <ShareIcon sx={{ color: '#2C5E3B' }} />
+            <span>Compartir la teva llista de desitjos</span>
+          </Box>
+          <IconButton size="small" onClick={() => setOpenShareDialog(false)}>
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers sx={{ pt: 2 }}>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Genera un <strong>enllaç màgic públic temporal</strong> (per exemple, per aniversaris, Reis o celebracions). Qualsevol persona amb aquest enllaç podrà veure la teva llista, rebre-la al seu correu o reservar regals sense necessitat de tenir compte.
+          </Typography>
+
+          {/* Alert de nou enllaç generat */}
+          {shareSuccessUrl && (
+            <Alert
+              severity="success"
+              sx={{ mb: 3, borderRadius: 2 }}
+              onClose={() => setShareSuccessUrl(null)}
+            >
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                Enllaç màgic generat amb èxit! 🎉
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, flexWrap: 'wrap' }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  value={shareSuccessUrl}
+                  InputProps={{
+                    readOnly: true,
+                    endAdornment: (
+                      <Button
+                        size="small"
+                        onClick={() => {
+                          navigator.clipboard.writeText(shareSuccessUrl);
+                          setCopiedLinkId('just-created');
+                          setTimeout(() => setCopiedLinkId(null), 2500);
+                        }}
+                        startIcon={<ContentCopyIcon />}
+                        sx={{ textTransform: 'none' }}
+                      >
+                        {copiedLinkId === 'just-created' ? 'Copiat!' : 'Copiar'}
+                      </Button>
+                    ),
+                  }}
+                />
+                <Button
+                  variant="contained"
+                  color="success"
+                  size="small"
+                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Hola! Aquí tens la meva llista de desitjos de regals 🎁: ${shareSuccessUrl}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  startIcon={<WhatsAppIcon />}
+                  sx={{ textTransform: 'none', borderRadius: 2, mt: 0.5 }}
+                >
+                  Enviar per WhatsApp
+                </Button>
+              </Box>
+            </Alert>
+          )}
+
+          {/* Formulari per crear un nou enllaç */}
+          <Paper
+            elevation={0}
+            sx={{
+              p: 2.5,
+              mb: 3,
+              borderRadius: 2.5,
+              backgroundColor: '#F8FAF8',
+              border: '1px solid #E2E8F0',
+            }}
+          >
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#2C5E3B', mb: 1.5 }}>
+              ➕ Generar un nou enllaç
+            </Typography>
+            <Box component="form" onSubmit={handleCreateShareLink}>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={7}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Títol de la llista compartida"
+                    placeholder="Ex: El meu aniversari 🎂"
+                    value={shareTitle}
+                    onChange={(e) => setShareTitle(e.target.value)}
+                    required
+                    disabled={isCreatingShare}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={5}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="share-duration-label">Caducitat</InputLabel>
+                    <Select
+                      labelId="share-duration-label"
+                      label="Caducitat"
+                      value={shareDays}
+                      onChange={(e) => setShareDays(Number(e.target.value))}
+                      disabled={isCreatingShare}
+                    >
+                      <MenuItem value={1}>1 dia (24h)</MenuItem>
+                      <MenuItem value={3}>3 dies</MenuItem>
+                      <MenuItem value={7}>7 dies (1 setmana)</MenuItem>
+                      <MenuItem value={14}>14 dies (2 setmanes)</MenuItem>
+                      <MenuItem value={30}>30 dies (1 mes)</MenuItem>
+                      <MenuItem value={90}>90 dies (3 mesos)</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12}>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={isCreatingShare || !shareTitle.trim()}
+                    startIcon={isCreatingShare ? <CircularProgress size={18} color="inherit" /> : <LinkIcon />}
+                    sx={{
+                      backgroundColor: '#2C5E3B',
+                      '&:hover': { backgroundColor: '#1E4027' },
+                      textTransform: 'none',
+                      fontWeight: 700,
+                      borderRadius: 2,
+                    }}
+                  >
+                    {isCreatingShare ? 'Generant...' : 'Generar Enllaç Màgic 🪄'}
+                  </Button>
+                </Grid>
+              </Grid>
+            </Box>
+          </Paper>
+
+          {/* Llista d'enllaços actius */}
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1E293B', mb: 1.5 }}>
+            📋 Els teus enllaços compartits ({shareLinks.length})
+          </Typography>
+
+          {shareLinks.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic', py: 1 }}>
+              Encara no has generat cap enllaç compartit. Utilitza el formulari superior per crear-ne un.
+            </Typography>
+          ) : (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {shareLinks.map((link) => {
+                const isExpired = new Date(link.expires_at) < new Date();
+                const formattedExpires = new Date(link.expires_at).toLocaleDateString('ca-ES', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                });
+                const linkUrl = `${window.location.origin}/compartir/${link.token}`;
+
+                return (
+                  <Card
+                    key={link.id}
+                    variant="outlined"
+                    sx={{
+                      p: 2,
+                      borderRadius: 2,
+                      borderColor: isExpired ? '#E5E7EB' : '#C7D9CC',
+                      backgroundColor: isExpired ? '#F9FAFB' : '#FFFFFF',
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                      <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isExpired ? '#6B7280' : '#1E293B' }}>
+                          {link.title}
+                        </Typography>
+                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
+                          <Chip
+                            size="small"
+                            label={isExpired ? 'Caducat' : `Actiu fins al ${formattedExpires}`}
+                            color={isExpired ? 'default' : 'success'}
+                            sx={{ height: 20, fontSize: '0.72rem' }}
+                          />
+                          <Typography variant="caption" color="text.secondary">
+                            👁️ {link.views_count} {link.views_count === 1 ? 'visita' : 'visites'}
+                          </Typography>
+                        </Box>
+                      </Box>
+
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={async () => {
+                          if (window.confirm(`Vols eliminar i cancel·lar l'enllaç "${link.title}"? Ja ningú hi podrà accedir.`)) {
+                            await deleteShareLink(link.id);
+                          }
+                        }}
+                        title="Eliminar enllaç"
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+
+                    {/* Quick actions for active links */}
+                    {!isExpired && (
+                      <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => handleCopyLinkText(link.token, link.id)}
+                          startIcon={<ContentCopyIcon />}
+                          sx={{
+                            textTransform: 'none',
+                            fontSize: '0.75rem',
+                            borderRadius: 1.5,
+                            color: '#2C5E3B',
+                            borderColor: '#C7D9CC',
+                          }}
+                        >
+                          {copiedLinkId === link.id ? 'Copiat! ✓' : 'Copiar enllaç'}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          color="success"
+                          href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Hola! Aquí tens la meva llista de desitjos 🎁: ${linkUrl}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          startIcon={<WhatsAppIcon sx={{ fontSize: '1rem !important' }} />}
+                          sx={{ textTransform: 'none', fontSize: '0.75rem', borderRadius: 1.5 }}
+                        >
+                          WhatsApp
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="text"
+                          href={linkUrl}
+                          target="_blank"
+                          sx={{ textTransform: 'none', fontSize: '0.75rem', color: '#6B7280' }}
+                        >
+                          Obrir vista
+                        </Button>
+                      </Box>
+                    )}
+                  </Card>
+                );
+              })}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setOpenShareDialog(false)} color="inherit">
+            Tancar
           </Button>
         </DialogActions>
       </Dialog>

@@ -30,6 +30,31 @@ export interface AssignedWishlistItem extends WishlistItem {
   is_marked_by_me: boolean;
 }
 
+export interface SharedWishlist {
+  id: string;
+  user_id: string;
+  token: string;
+  title: string;
+  expires_at: string;
+  views_count: number;
+  created_at: string;
+  share_url?: string;
+}
+
+export interface SharedWishlistItemView extends WishlistItem {
+  is_reserved: boolean;
+  reserved_by?: string | null;
+}
+
+export interface SharedWishlistPublicView {
+  token: string;
+  title: string;
+  owner_name: string;
+  expires_at: string;
+  is_expired: boolean;
+  items: SharedWishlistItemView[];
+}
+
 export interface AssignmentResponse {
   recipient: {
     id: string;

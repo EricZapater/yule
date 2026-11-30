@@ -89,3 +89,29 @@ CREATE INDEX IF NOT EXISTS idx_assignments_edition ON assignments(edition_id);
 
 -- Eliminar restricció de clau única per any a editions per permetre múltiples sortejos
 ALTER TABLE editions DROP CONSTRAINT IF EXISTS editions_year_key;
+
+-- Taules per a llistes de desitjos personals compartides amb Magic Link
+CREATE TABLE IF NOT EXISTS shared_wishlists (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token VARCHAR(255) NOT NULL UNIQUE,
+    title VARCHAR(255) NOT NULL DEFAULT 'Llista de desitjos',
+    expires_at TIMESTAMPTZ NOT NULL,
+    views_count INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS shared_wishlist_reservations (
+    id UUID PRIMARY KEY,
+    token VARCHAR(255) NOT NULL,
+    item_id UUID NOT NULL REFERENCES wishlist_items(id) ON DELETE CASCADE,
+    reserved_by VARCHAR(255),
+    is_reserved BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_token_item UNIQUE (token, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_shared_wishlists_token ON shared_wishlists(token);
+CREATE INDEX IF NOT EXISTS idx_shared_wishlists_user ON shared_wishlists(user_id);
+CREATE INDEX IF NOT EXISTS idx_sw_reservations ON shared_wishlist_reservations(token, item_id);
+

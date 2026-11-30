@@ -8,6 +8,7 @@ import {
   Incompatibility,
   ViabilityCheckResponse,
   DrawSimulationResponse,
+  SharedWishlist,
 } from './types';
 import { yuleApi } from './api';
 
@@ -21,6 +22,7 @@ interface YuleState {
   members: MemberAdminView[];
   incompatibilities: Incompatibility[];
   viability: ViabilityCheckResponse | null;
+  shareLinks: SharedWishlist[];
   isLoading: boolean;
   error: string | null;
 
@@ -41,6 +43,9 @@ interface YuleState {
   deleteEdition: (id: string) => Promise<boolean>;
   fetchMyWishlist: () => Promise<void>;
   copyPreviousWishlist: () => Promise<number>;
+  fetchShareLinks: () => Promise<void>;
+  createShareLink: (title: string, expiresDays: number) => Promise<SharedWishlist | null>;
+  deleteShareLink: (id: string) => Promise<boolean>;
   addWishlistItem: (data: {
     title: string;
     price_estimated?: number | null;
@@ -89,6 +94,7 @@ export const useYuleStore = create<YuleState>((set, get) => ({
   members: [],
   incompatibilities: [],
   viability: null,
+  shareLinks: [],
   isLoading: false,
   error: null,
 
@@ -490,6 +496,44 @@ export const useYuleStore = create<YuleState>((set, get) => ({
     } catch {
       set({ isLoading: false });
       return -1;
+    }
+  },
+
+  fetchShareLinks: async () => {
+    try {
+      const res = await yuleApi.listMyShareLinks();
+      set({ shareLinks: res.data || [] });
+    } catch {
+      set({ shareLinks: [] });
+    }
+  },
+
+  createShareLink: async (title: string, expiresDays: number) => {
+    try {
+      set({ isLoading: true, error: null });
+      const res = await yuleApi.createShareLink(title, expiresDays);
+      await get().fetchShareLinks();
+      set({ isLoading: false });
+      return res.data;
+    } catch (err: any) {
+      set({
+        isLoading: false,
+        error: err.response?.data?.error || 'Error creant l’enllaç de compartició',
+      });
+      return null;
+    }
+  },
+
+  deleteShareLink: async (id: string) => {
+    try {
+      set({ isLoading: true, error: null });
+      await yuleApi.deleteShareLink(id);
+      await get().fetchShareLinks();
+      set({ isLoading: false });
+      return true;
+    } catch {
+      set({ isLoading: false });
+      return false;
     }
   },
 }));

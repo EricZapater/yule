@@ -8,6 +8,8 @@ import {
   Incompatibility,
   ViabilityCheckResponse,
   DrawSimulationResponse,
+  SharedWishlist,
+  SharedWishlistPublicView,
   SystemLogEntry,
 } from './types';
 
@@ -61,6 +63,23 @@ export const yuleApi = {
     apiClient.delete(`/wishlist/${itemId}`),
   copyPreviousWishlist: () =>
     apiClient.post<{ copied: number; message: string }>('/wishlist/copy-previous'),
+
+  // Shared Wishlists (Magic Links per compartir)
+  listMyShareLinks: () => apiClient.get<SharedWishlist[]>('/wishlist/share-links'),
+  createShareLink: (title: string, expiresDays: number) =>
+    apiClient.post<SharedWishlist>('/wishlist/share-links', { title, expires_days: expiresDays }),
+  deleteShareLink: (id: string) => apiClient.delete(`/wishlist/share-links/${id}`),
+
+  // Pàgina pública de la llista compartida
+  getSharedWishlist: (token: string) =>
+    apiClient.get<SharedWishlistPublicView>(`/shared-wishlist/${token}`),
+  sendSharedWishlistEmail: (token: string, email: string) =>
+    apiClient.post<{ message: string }>(`/shared-wishlist/${token}/send-email`, { email }),
+  reserveSharedItem: (token: string, itemId: string, reservedBy?: string) =>
+    apiClient.post<{ item_id: string; is_reserved: boolean }>(
+      `/shared-wishlist/${token}/items/${itemId}/reserve`,
+      { reserved_by: reservedBy }
+    ),
 
   // Upload photo
   uploadPhoto: (file: File) => {

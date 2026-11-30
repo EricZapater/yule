@@ -61,7 +61,7 @@ func main() {
 	memberHandler := member.NewHandler(memberService)
 
 	wishlistRepo := wishlist.NewRepository(conn)
-	wishlistService := wishlist.NewService(wishlistRepo, editionService)
+	wishlistService := wishlist.NewService(wishlistRepo, editionService, appMailer)
 	wishlistHandler := wishlist.NewHandler(wishlistService)
 
 	incompRepo := incompatibility.NewRepository(conn)
@@ -111,6 +111,11 @@ func main() {
 		api.POST("/auth/verify", authHandler.VerifyMagicLink)
 		api.POST("/auth/register", authHandler.Register)
 
+		// Rutes públiques de llista de desitjos compartida (amb enllaç màgic)
+		api.GET("/shared-wishlist/:token", wishlistHandler.GetSharedWishlist)
+		api.POST("/shared-wishlist/:token/send-email", wishlistHandler.SendSharedWishlistEmail)
+		api.POST("/shared-wishlist/:token/items/:item_id/reserve", wishlistHandler.ReserveSharedItem)
+
 		// Rutes autenticades per a qualsevol membre
 		authGroup := api.Group("")
 		authGroup.Use(shared.AuthMiddleware())
@@ -123,6 +128,11 @@ func main() {
 			authGroup.PUT("/wishlist/:item_id", wishlistHandler.UpdateWishlistItem)
 			authGroup.DELETE("/wishlist/:item_id", wishlistHandler.DeleteWishlistItem)
 			authGroup.POST("/wishlist/copy-previous", wishlistHandler.CopyPreviousWishlist)
+
+			// Gestió d'enllaços màgics per compartir la llista
+			authGroup.GET("/wishlist/share-links", wishlistHandler.ListMyShareLinks)
+			authGroup.POST("/wishlist/share-links", wishlistHandler.CreateShareLink)
+			authGroup.DELETE("/wishlist/share-links/:id", wishlistHandler.DeleteShareLink)
 
 			authGroup.POST("/upload", uploadHandler.UploadPhoto)
 

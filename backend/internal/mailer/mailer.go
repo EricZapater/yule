@@ -273,6 +273,118 @@ func (m *Mailer) SendDrawNotification(toEmail, giverName, receiverName, editionN
 	return m.sendEmail(toEmail, subject, htmlBody)
 }
 
+// SendSharedWishlistEmail envia la llista de desitjos a un destinatari que l'ha demanat a través de l'enllaç màgic públic.
+func (m *Mailer) SendSharedWishlistEmail(toEmail, ownerName, listTitle, appURL, shareURL string, items []EmailWishlistItem) error {
+	if !m.IsConfigured() {
+		return fmt.Errorf("SMTP no està configurat")
+	}
+
+	if ownerName == "" {
+		ownerName = "Algú especial"
+	}
+	if listTitle == "" {
+		listTitle = "Llista de desitjos"
+	}
+
+	var wishlistHTML strings.Builder
+	if len(items) == 0 {
+		wishlistHTML.WriteString(fmt.Sprintf(`
+    <div style="background: #faf8f5; border: 1px dashed #d4af37; border-radius: 8px; padding: 16px; margin: 20px 0; text-align: center;">
+      <p style="margin: 0; color: #6b7280; font-size: 14px;">
+        ⏳ En/Na <strong>%s</strong> encara no ha afegit articles a aquesta llista.<br>
+        Pots consultar l'enllaç web més endavant per veure les seves noves idees!
+      </p>
+    </div>`, ownerName))
+	} else {
+		wishlistHTML.WriteString(fmt.Sprintf(`
+    <div style="margin: 24px 0;">
+      <h3 style="color: #1b4332; font-size: 17px; margin-bottom: 12px; border-bottom: 2px solid #ebd8b2; padding-bottom: 6px;">
+        🎁 Idees de regal de %s (%d):
+      </h3>`, ownerName, len(items)))
+
+		for i, item := range items {
+			priceBadge := ""
+			if item.PriceEstimated != nil && *item.PriceEstimated > 0 {
+				priceBadge = fmt.Sprintf(`<span style="background: #eef5f1; color: #1b4332; font-size: 12px; font-weight: bold; padding: 2px 8px; border-radius: 4px; margin-left: 8px;">%.2f €</span>`, *item.PriceEstimated)
+			}
+
+			notesHTML := ""
+			if item.Notes != nil && strings.TrimSpace(*item.Notes) != "" {
+				notesHTML = fmt.Sprintf(`<div style="margin-top: 4px; font-size: 13px; color: #4b5563; font-style: italic;">📝 %s</div>`, *item.Notes)
+			}
+
+			urlHTML := ""
+			if item.URL != nil && strings.TrimSpace(*item.URL) != "" {
+				urlHTML = fmt.Sprintf(`<div style="margin-top: 6px;"><a href="%s" target="_blank" style="font-size: 13px; color: #1b4332; text-decoration: underline; font-weight: 600;">🔗 Veure a la botiga web</a></div>`, *item.URL)
+			}
+
+			imgHTML := ""
+			if item.ImageURL != nil && strings.TrimSpace(*item.ImageURL) != "" {
+				imgSrc := *item.ImageURL
+				if strings.HasPrefix(imgSrc, "/") {
+					imgSrc = strings.TrimRight(appURL, "/") + imgSrc
+				}
+				imgHTML = fmt.Sprintf(`<div style="margin-top: 8px;"><img src="%s" alt="%s" style="max-width: 180px; max-height: 180px; border-radius: 6px; border: 1px solid #e5e7eb; display: block; object-fit: cover;" /></div>`, imgSrc, item.Title)
+			}
+
+			wishlistHTML.WriteString(fmt.Sprintf(`
+      <div style="background: #ffffff; border: 1px solid #e5e7eb; border-left: 4px solid #1b4332; border-radius: 6px; padding: 12px 14px; margin-bottom: 10px;">
+        <div style="display: flex; align-items: baseline;">
+          <span style="font-size: 14px; font-weight: bold; color: #6b7280; margin-right: 6px;">#%d</span>
+          <span style="font-size: 15px; font-weight: bold; color: #1f2937;">%s</span>
+          %s
+        </div>
+        %s
+        %s
+        %s
+      </div>`, i+1, item.Title, priceBadge, notesHTML, urlHTML, imgHTML))
+		}
+
+		wishlistHTML.WriteString(`</div>`)
+	}
+
+	subject := fmt.Sprintf("🎁 Llista de desitjos de %s (%s)", ownerName, listTitle)
+
+	htmlBody := fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #fdfaf6; margin: 0; padding: 24px; color: #1f2937; }
+    .card { max-width: 540px; margin: 0 auto; background: #ffffff; border: 2px solid #d4af37; border-radius: 12px; padding: 32px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    .header { text-align: center; margin-bottom: 24px; }
+    .header h1 { color: #1b4332; margin: 8px 0 0; font-size: 24px; }
+    .btn { display: inline-block; background-color: #1b4332; color: #ffffff !important; font-size: 15px; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 8px; margin: 16px 0; border: 1px solid #d4af37; text-align: center; }
+    .footer { font-size: 12px; color: #6b7280; text-align: center; margin-top: 24px; border-top: 1px solid #e5e7eb; padding-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div style="font-size: 40px;">🎁✨</div>
+      <h1>Llista de Desitjos</h1>
+      <p style="color: #6b7280; margin: 4px 0 0; font-size: 14px;">%s</p>
+    </div>
+    <p>Hola!</p>
+    <p>Aquí tens la llista d'idees de regal que <strong>%s</strong> ha compartit amb tu perquè la tinguis guardada al teu correu:</p>
+
+    %s
+
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="%s" class="btn">Veure Llista Online Actualitzada 🌐</a>
+    </div>
+
+    <div class="footer">
+      Aquest correu s'ha enviat des de l'enllaç màgic de Yule sol·licitat per a aquesta llista.<br>
+      Feliç celebració! 🎉🎂
+    </div>
+  </div>
+</body>
+</html>`, listTitle, ownerName, wishlistHTML.String(), shareURL)
+
+	return m.sendEmail(toEmail, subject, htmlBody)
+}
+
 func (m *Mailer) sendEmail(toEmail, subject, htmlBody string) error {
 	addr := net.JoinHostPort(m.host, m.port)
 
