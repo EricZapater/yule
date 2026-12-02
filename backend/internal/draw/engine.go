@@ -2,7 +2,9 @@ package draw
 
 import (
 	"errors"
+	"fmt"
 	"math/rand"
+	"sync"
 	"time"
 )
 
@@ -10,6 +12,8 @@ var (
 	ErrTooFewParticipants   = errors.New("cal un mínim de 3 participants per fer el sorteig")
 	ErrNoViableSolution     = errors.New("no hi ha cap solució possible que respecti totes les incompatibilitats")
 	ErrUnsolvableConstraint = errors.New("un o més participants no tenen cap persona vàlida per regalar o rebre regal")
+	ErrInvalidAssignment    = errors.New("el resultat del sorteig no compleix la validació de bijecció completa (tots els membres han de ser donant i receptor exactament un cop)")
+	ErrDuplicateParticipant = errors.New("hi ha participants duplicats a la llista del sorteig")
 )
 
 // Participant representa un membre que participa al sorteig.
@@ -32,6 +36,7 @@ type AssignmentResult struct {
 
 // Engine gestiona l'algorisme de sorteig amb restriccions d'exclusió.
 type Engine struct {
+	mu  sync.Mutex
 	rng *rand.Rand
 }
 
@@ -46,6 +51,76 @@ func NewEngine(seed ...int64) *Engine {
 	return &Engine{
 		rng: rand.New(rand.NewSource(s)),
 	}
+}
+
+// ValidateAssignments comprova de forma estricta que el resultat del sorteig és una bijecció perfecta:
+// 1. Cap participant duplicat a l'entrada.
+// 2. El nombre d'assignacions coincideix exactament amb el nombre de participants.
+// 3. TOTS els participants apareixen exactament 1 vegada com a Giver (regalador).
+// 4. TOTS els participants apareixen exactament 1 vegada com a Receiver (receptor).
+// 5. Ningú es regala a si mateix.
+// 6. Es respecten el 100% de les regles d'incompatibilitat.
+func ValidateAssignments(participants []Participant, rules []IncompatibilityRule, results []AssignmentResult) error {
+	if len(participants) < 3 {
+		return ErrTooFewParticipants
+	}
+
+	expected := make(map[string]Participant, len(participants))
+	for _, p := range participants {
+		if p.ID == "" {
+			return fmt.Errorf("%w: participant sense identificador", ErrInvalidAssignment)
+		}
+		if _, exists := expected[p.ID]; exists {
+			return fmt.Errorf("%w: identificador duplicat %s", ErrDuplicateParticipant, p.ID)
+		}
+		expected[p.ID] = p
+	}
+
+	if len(results) != len(expected) {
+		return fmt.Errorf("%w: s'esperaven %d assignacions, però se n'han generat %d", ErrInvalidAssignment, len(expected), len(results))
+	}
+
+	blocked := make(map[string]map[string]bool, len(expected))
+	for id := range expected {
+		blocked[id] = make(map[string]bool)
+		blocked[id][id] = true
+	}
+	for _, r := range rules {
+		if _, ok := blocked[r.GiverID]; ok {
+			blocked[r.GiverID][r.ReceiverID] = true
+		}
+	}
+
+	giverCount := make(map[string]int, len(expected))
+	receiverCount := make(map[string]int, len(expected))
+
+	for _, pair := range results {
+		if _, ok := expected[pair.GiverID]; !ok {
+			return fmt.Errorf("%w: donant desconegut %s", ErrInvalidAssignment, pair.GiverID)
+		}
+		if _, ok := expected[pair.ReceiverID]; !ok {
+			return fmt.Errorf("%w: receptor desconegut %s", ErrInvalidAssignment, pair.ReceiverID)
+		}
+		if pair.GiverID == pair.ReceiverID {
+			return fmt.Errorf("%w: auto-assignació detectada per a %s", ErrInvalidAssignment, expected[pair.GiverID].Name)
+		}
+		if blocked[pair.GiverID][pair.ReceiverID] {
+			return fmt.Errorf("%w: violació d'incompatibilitat %s -> %s", ErrInvalidAssignment, expected[pair.GiverID].Name, expected[pair.ReceiverID].Name)
+		}
+		giverCount[pair.GiverID]++
+		receiverCount[pair.ReceiverID]++
+	}
+
+	for id, p := range expected {
+		if giverCount[id] != 1 {
+			return fmt.Errorf("%w: %s apareix %d vegades com a donant (ha de ser 1)", ErrInvalidAssignment, p.Name, giverCount[id])
+		}
+		if receiverCount[id] != 1 {
+			return fmt.Errorf("%w: %s apareix %d vegades com a receptor (ha de ser 1)", ErrInvalidAssignment, p.Name, receiverCount[id])
+		}
+	}
+
+	return nil
 }
 
 // CheckViability comprova si existeix com a mínim una assignació vàlida que compleixi:
@@ -106,14 +181,22 @@ func (e *Engine) CheckViability(participants []Participant, rules []Incompatibil
 }
 
 // Draw genera una assignació aleatòria vàlida i uniforme.
+// Garanteix seguretat en concurrència i verifica estrictament que tots els participants
+// apareguin exactament un cop com a donant i exactament un cop com a receptor.
 func (e *Engine) Draw(participants []Participant, rules []IncompatibilityRule) ([]AssignmentResult, error) {
 	if len(participants) < 3 {
 		return nil, ErrTooFewParticipants
 	}
 
-	// Matriu de bloquejos
-	blocked := make(map[string]map[string]bool)
+	// Matriu de bloquejos + validació d'identificadors únics
+	blocked := make(map[string]map[string]bool, len(participants))
 	for _, p := range participants {
+		if p.ID == "" {
+			return nil, fmt.Errorf("%w: participant sense identificador", ErrInvalidAssignment)
+		}
+		if _, exists := blocked[p.ID]; exists {
+			return nil, fmt.Errorf("%w: %s", ErrDuplicateParticipant, p.ID)
+		}
 		blocked[p.ID] = make(map[string]bool)
 		blocked[p.ID][p.ID] = true
 	}
@@ -122,6 +205,9 @@ func (e *Engine) Draw(participants []Participant, rules []IncompatibilityRule) (
 			blocked[r.GiverID][r.ReceiverID] = true
 		}
 	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
 
 	// Farem diversos intents aleatoris per garantir màxima uniformitat
 	const maxAttempts = 100
@@ -155,6 +241,9 @@ func (e *Engine) Draw(participants []Participant, rules []IncompatibilityRule) (
 					ReceiverID: receiverID,
 				})
 			}
+			if err := ValidateAssignments(participants, rules, results); err != nil {
+				return nil, err
+			}
 			return results, nil
 		}
 	}
@@ -179,6 +268,9 @@ func (e *Engine) Draw(participants []Participant, rules []IncompatibilityRule) (
 				GiverID:    giverID,
 				ReceiverID: receiverID,
 			})
+		}
+		if err := ValidateAssignments(participants, rules, results); err != nil {
+			return nil, err
 		}
 		return results, nil
 	}

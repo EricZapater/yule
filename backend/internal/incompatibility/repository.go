@@ -95,8 +95,9 @@ func (r *Repository) GetActiveParticipants(editionID string) ([]draw.Participant
 	query := `
 		SELECT u.id, u.name 
 		FROM users u
-		JOIN edition_members em ON em.user_id = u.id AND em.edition_id = $1::uuid
-		WHERE em.is_active = true
+		LEFT JOIN edition_members em ON em.user_id = u.id AND em.edition_id = $1::uuid
+		WHERE COALESCE(em.is_active, true) = true
+		ORDER BY u.id ASC
 	`
 	rows, err := r.db.Query(query, editionID)
 	if err != nil {
@@ -111,6 +112,9 @@ func (r *Repository) GetActiveParticipants(editionID string) ([]draw.Participant
 			return nil, err
 		}
 		list = append(list, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return list, nil
 }

@@ -18,12 +18,15 @@ func NewRepository(db *sql.DB) *Repository {
 }
 
 // GetActiveParticipantsWithEmail retorna els participants actius i els seus correus per a les notificacions.
+// Utilitza LEFT JOIN amb COALESCE(em.is_active, true) igual que ListMembersWithWishlistCount
+// perquè el conjunt de participants del sorteig coincideixi al 100% amb el que es mostra com a actiu al panell d'administració.
 func (r *Repository) GetActiveParticipantsWithEmail(editionID string) ([]Participant, map[string]string, error) {
 	query := `
 		SELECT u.id, u.name, u.email
 		FROM users u
-		JOIN edition_members em ON em.user_id = u.id AND em.edition_id = $1::uuid
-		WHERE em.is_active = true
+		LEFT JOIN edition_members em ON em.user_id = u.id AND em.edition_id = $1::uuid
+		WHERE COALESCE(em.is_active, true) = true
+		ORDER BY u.id ASC
 	`
 	rows, err := r.db.Query(query, editionID)
 	if err != nil {
@@ -41,6 +44,35 @@ func (r *Repository) GetActiveParticipantsWithEmail(editionID string) ([]Partici
 		}
 		participants = append(participants, p)
 		emails[p.ID] = email
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return participants, emails, nil
+}
+
+// GetAllUsersWithEmail retorna tots els usuaris registrats i els seus correus (útil per reenviar notificacions d'assignacions ja desades).
+func (r *Repository) GetAllUsersWithEmail() ([]Participant, map[string]string, error) {
+	query := `SELECT id, name, email FROM users ORDER BY id ASC`
+	rows, err := r.db.Query(query)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	var participants []Participant
+	emails := make(map[string]string)
+	for rows.Next() {
+		var p Participant
+		var email string
+		if err := rows.Scan(&p.ID, &p.Name, &email); err != nil {
+			return nil, nil, err
+		}
+		participants = append(participants, p)
+		emails[p.ID] = email
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
 	}
 	return participants, emails, nil
 }
@@ -94,6 +126,41 @@ func (r *Repository) SaveAssignmentsTransactional(editionID string, results []As
 		if _, err := tx.Exec(insertQuery, assignID, editionID, pair.GiverID, pair.ReceiverID); err != nil {
 			return time.Time{}, err
 		}
+	}
+
+	// Verificació d'integritat dins de la transacció abans de confirmar (COMMIT):
+	// 1. Nombre total d'assignacions == nombre de donants únics == nombre de receptors únics == len(results)
+	// 2. El conjunt de donants és idèntic al conjunt de receptors (tothom dona i rep exactament 1 regal)
+	var totalCount, distinctGivers, distinctReceivers int
+	verifyCountsQuery := `
+		SELECT COUNT(*), COUNT(DISTINCT giver_id), COUNT(DISTINCT receiver_id)
+		FROM assignments
+		WHERE edition_id = $1
+	`
+	if err := tx.QueryRow(verifyCountsQuery, editionID).Scan(&totalCount, &distinctGivers, &distinctReceivers); err != nil {
+		return time.Time{}, err
+	}
+	if totalCount != len(results) || distinctGivers != len(results) || distinctReceivers != len(results) {
+		return time.Time{}, ErrInvalidAssignment
+	}
+
+	var unmatchedCount int
+	verifyBijectionQuery := `
+		SELECT COUNT(*) FROM (
+			(SELECT giver_id AS uid FROM assignments WHERE edition_id = $1
+			 EXCEPT
+			 SELECT receiver_id AS uid FROM assignments WHERE edition_id = $1)
+			UNION
+			(SELECT receiver_id AS uid FROM assignments WHERE edition_id = $1
+			 EXCEPT
+			 SELECT giver_id AS uid FROM assignments WHERE edition_id = $1)
+		) diff
+	`
+	if err := tx.QueryRow(verifyBijectionQuery, editionID).Scan(&unmatchedCount); err != nil {
+		return time.Time{}, err
+	}
+	if unmatchedCount != 0 {
+		return time.Time{}, ErrInvalidAssignment
 	}
 
 	now := time.Now()

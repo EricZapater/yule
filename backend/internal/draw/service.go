@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"time"
 	"yule/backend/internal/edition"
 	"yule/backend/internal/mailer"
 	"yule/backend/internal/wishlist"
@@ -61,7 +62,13 @@ func (s *Service) ExecuteDraw() (*DrawExecutionResponse, error) {
 		return nil, err
 	}
 
-	// Desem el resultat en una transacció
+	// Doble verificació estricta abans de persistir: cada participant actiu ha de ser donant i receptor exactament 1 cop
+	if err := ValidateAssignments(participants, rules, results); err != nil {
+		log.Printf("❌ [SORTEIG AVORTAT] Fallada en la verificació de bijecció: %v", err)
+		return nil, err
+	}
+
+	// Desem el resultat en una transacció (que també verifica la bijecció a PostgreSQL abans del COMMIT)
 	drawnAt, err := s.repo.SaveAssignmentsTransactional(currentEd.ID, results)
 	if err != nil {
 		return nil, err
@@ -94,13 +101,21 @@ func (s *Service) NotifyAssignments() (int, error) {
 		return 0, err
 	}
 
-	participants, emails, err := s.repo.GetActiveParticipantsWithEmail(currentEd.ID)
+	// Carreguem tots els usuaris per assegurar noms i correus fins i tot si algun membre s'ha desactivat posteriorment
+	allUsers, emails, err := s.repo.GetAllUsersWithEmail()
 	if err != nil {
 		return 0, err
 	}
 
-	dispatched := s.dispatchNotifications(currentEd, participants, emails, assignments)
+	dispatched := s.dispatchNotifications(currentEd, allUsers, emails, assignments)
 	return dispatched, nil
+}
+
+type emailDispatchJob struct {
+	toEmail      string
+	giverName    string
+	receiverName string
+	wishes       []mailer.EmailWishlistItem
 }
 
 func (s *Service) dispatchNotifications(currentEd *edition.Edition, participants []Participant, emails map[string]string, pairs []AssignmentResult) int {
@@ -120,8 +135,8 @@ func (s *Service) dispatchNotifications(currentEd *edition.Edition, participants
 		wishlists = make(map[string][]wishlist.WishlistItem)
 	}
 
-	log.Printf("\n📨 [NOTIFICACIONS SORTEIG] Edició %s celebrada amb èxit (%d participants):", currentEd.Name, len(pairs))
-	dispatched := 0
+	log.Printf("\n📨 [NOTIFICACIONS SORTEIG] Edició %s celebrada amb èxit (%d assignacions):", currentEd.Name, len(pairs))
+	var jobs []emailDispatchJob
 	for _, pair := range pairs {
 		giverName := nameByID[pair.GiverID]
 		giverEmail := emails[pair.GiverID]
@@ -142,22 +157,44 @@ func (s *Service) dispatchNotifications(currentEd *edition.Edition, participants
 		log.Printf("  • A %s (%s): T'ha tocat fer el regal a %s! 🎁 (Té %d desitjos a la llista)", giverName, giverEmail, receiverName, len(emailWishes))
 
 		if s.mailer != nil && s.mailer.IsConfigured() && giverEmail != "" {
-			dispatched++
-			go func(toEmail, gName, rName string, wishes []mailer.EmailWishlistItem) {
-				log.Printf("🚀 Enviant correu de sorteig a %s (%s) amb %d desitjos...", gName, toEmail, len(wishes))
-				if err := s.mailer.SendDrawNotification(toEmail, gName, rName, currentEd.Name, currentEd.BudgetLimit, baseURL, wishes); err != nil {
-					log.Printf("❌ ERROR enviant correu de sorteig a %s: %v", toEmail, err)
-				} else {
-					log.Printf("✅ Correu de sorteig enviat amb èxit a %s", toEmail)
-				}
-			}(giverEmail, giverName, receiverName, emailWishes)
+			jobs = append(jobs, emailDispatchJob{
+				toEmail:      giverEmail,
+				giverName:    giverName,
+				receiverName: receiverName,
+				wishes:       emailWishes,
+			})
 		} else {
 			if s.mailer == nil || !s.mailer.IsConfigured() {
 				log.Printf("ℹ️ [SENSE SMTP] El servidor no té SMTP configurat. El correu per a %s no s'ha enviat.", giverEmail)
 			}
 		}
 	}
-	return dispatched
+
+	if len(jobs) > 0 {
+		editionName := currentEd.Name
+		budgetLimit := currentEd.BudgetLimit
+		// Enviament seqüencial en segon pla per evitar bloquejos per límit de connexions concurrents al servidor SMTP
+		go func(queue []emailDispatchJob) {
+			sent := 0
+			failed := 0
+			for i, job := range queue {
+				if i > 0 {
+					time.Sleep(350 * time.Millisecond)
+				}
+				log.Printf("🚀 [%d/%d] Enviant correu de sorteig a %s (%s) amb %d desitjos...", i+1, len(queue), job.giverName, job.toEmail, len(job.wishes))
+				if err := s.mailer.SendDrawNotification(job.toEmail, job.giverName, job.receiverName, editionName, budgetLimit, baseURL, job.wishes); err != nil {
+					failed++
+					log.Printf("❌ ERROR enviant correu de sorteig a %s: %v", job.toEmail, err)
+				} else {
+					sent++
+					log.Printf("✅ Correu de sorteig enviat amb èxit a %s", job.toEmail)
+				}
+			}
+			log.Printf("📬 [RESUM ENVIAMENT SORTEIG] Enviats: %d/%d, Errors: %d", sent, len(queue), failed)
+		}(jobs)
+	}
+
+	return len(jobs)
 }
 
 // GetMyAssignment retorna el destinatari secret i la seva llista de desitjos per a l'usuari connectat.
@@ -243,6 +280,16 @@ func (s *Service) SimulateDraw() (*DrawSimulationResponse, error) {
 		return &DrawSimulationResponse{
 			Viable:            false,
 			Message:           "No s'ha pogut trobar una solució viable: " + err.Error(),
+			ParticipantsCount: len(participants),
+			RulesCount:        len(rules),
+			Pairings:          []SimulatedPair{},
+		}, nil
+	}
+
+	if err := ValidateAssignments(participants, rules, results); err != nil {
+		return &DrawSimulationResponse{
+			Viable:            false,
+			Message:           "Error de validació de bijecció: " + err.Error(),
 			ParticipantsCount: len(participants),
 			RulesCount:        len(rules),
 			Pairings:          []SimulatedPair{},

@@ -1273,10 +1273,10 @@ export const AdminDashboardView: React.FC = () => {
                         ✅ Simulació Viable i 100% Correcta
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {simulationResult.participants_count} participants • {simulationResult.rules_count} incompatibilitats verificades
+                        {simulationResult.participants_count} participants • {simulationResult.pairings.length} donants = {new Set(simulationResult.pairings.map((p) => p.receiver_id)).size} receptors • {simulationResult.rules_count} incompatibilitats verificades
                       </Typography>
                     </Box>
-                    <Chip label="Cap incompatibilitat trencada" size="small" color="success" />
+                    <Chip label="Tots donant i receptor ✅" size="small" color="success" />
                   </Box>
 
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: '#143226' }}>

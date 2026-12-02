@@ -1,6 +1,9 @@
 package draw_test
 
 import (
+	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"yule/backend/internal/draw"
 )
@@ -188,5 +191,167 @@ func TestEngine_TooFewParticipants(t *testing.T) {
 	_, err := engine.Draw(twoPeople, nil)
 	if err != draw.ErrTooFewParticipants {
 		t.Errorf("Esperava ErrTooFewParticipants, obtingut: %v", err)
+	}
+}
+
+// TestValidateAssignments_CatchesAllViolations comprova que ValidateAssignments rebutja qualsevol trencament de la bijecció.
+func TestValidateAssignments_CatchesAllViolations(t *testing.T) {
+	participants := []draw.Participant{
+		{ID: "p1", Name: "Anna"},
+		{ID: "p2", Name: "Bernat"},
+		{ID: "p3", Name: "Clara"},
+		{ID: "p4", Name: "David"},
+	}
+	rules := []draw.IncompatibilityRule{
+		{GiverID: "p1", ReceiverID: "p2"},
+	}
+
+	// 1. Cas vàlid: tothom dona 1 i rep 1
+	valid := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p3"},
+		{GiverID: "p2", ReceiverID: "p4"},
+		{GiverID: "p3", ReceiverID: "p2"},
+		{GiverID: "p4", ReceiverID: "p1"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, valid); err != nil {
+		t.Fatalf("Un resultat vàlid no hauria de fallar: %v", err)
+	}
+
+	// 2. Falta un participant (només 3 assignacions per a 4 membres)
+	missingMember := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p3"},
+		{GiverID: "p2", ReceiverID: "p1"},
+		{GiverID: "p3", ReceiverID: "p2"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, missingMember); !errors.Is(err, draw.ErrInvalidAssignment) {
+		t.Errorf("Hauria de fallar per membre omès, obtingut: %v", err)
+	}
+
+	// 3. Un membre no és receptor (p4 no rep regal, p1 en rep 2)
+	missingReceiver := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p3"},
+		{GiverID: "p2", ReceiverID: "p1"},
+		{GiverID: "p3", ReceiverID: "p2"},
+		{GiverID: "p4", ReceiverID: "p1"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, missingReceiver); !errors.Is(err, draw.ErrInvalidAssignment) {
+		t.Errorf("Hauria de fallar quan un membre no és receptor, obtingut: %v", err)
+	}
+
+	// 4. Un membre no és donant (p4 no regala, p1 regala 2 cops)
+	missingGiver := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p3"},
+		{GiverID: "p1", ReceiverID: "p4"},
+		{GiverID: "p2", ReceiverID: "p1"},
+		{GiverID: "p3", ReceiverID: "p2"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, missingGiver); !errors.Is(err, draw.ErrInvalidAssignment) {
+		t.Errorf("Hauria de fallar quan un membre no és donant, obtingut: %v", err)
+	}
+
+	// 5. Auto-assignació
+	selfGift := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p3"},
+		{GiverID: "p2", ReceiverID: "p2"},
+		{GiverID: "p3", ReceiverID: "p4"},
+		{GiverID: "p4", ReceiverID: "p1"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, selfGift); !errors.Is(err, draw.ErrInvalidAssignment) {
+		t.Errorf("Hauria de fallar per auto-assignació, obtingut: %v", err)
+	}
+
+	// 6. Violació d'incompatibilitat (p1 -> p2)
+	ruleBroken := []draw.AssignmentResult{
+		{GiverID: "p1", ReceiverID: "p2"},
+		{GiverID: "p2", ReceiverID: "p3"},
+		{GiverID: "p3", ReceiverID: "p4"},
+		{GiverID: "p4", ReceiverID: "p1"},
+	}
+	if err := draw.ValidateAssignments(participants, rules, ruleBroken); !errors.Is(err, draw.ErrInvalidAssignment) {
+		t.Errorf("Hauria de fallar per violació d'incompatibilitat, obtingut: %v", err)
+	}
+
+	// 7. Participants duplicats a l'entrada
+	dupParticipants := append([]draw.Participant{}, participants...)
+	dupParticipants = append(dupParticipants, draw.Participant{ID: "p1", Name: "Anna duplicada"})
+	engine := draw.NewEngine()
+	if _, err := engine.Draw(dupParticipants, nil); !errors.Is(err, draw.ErrDuplicateParticipant) {
+		t.Errorf("Draw hauria de rebutjar participants duplicats, obtingut: %v", err)
+	}
+}
+
+// TestEngine_Draw_AllMembersGiverAndReceiver_VariousSizes verifica bijecció completa en diferents mides de família i regles complexes.
+func TestEngine_Draw_AllMembersGiverAndReceiver_VariousSizes(t *testing.T) {
+	engine := draw.NewEngine()
+
+	for _, size := range []int{3, 4, 5, 6, 7, 8, 10, 12} {
+		participants := make([]draw.Participant, size)
+		for i := 0; i < size; i++ {
+			participants[i] = draw.Participant{
+				ID:   fmt.Sprintf("user-%d", i),
+				Name: fmt.Sprintf("Familiar %d", i),
+			}
+		}
+
+		// Afegir parelles mútuament incompatibles (0<->1, 2<->3, etc.) sempre que sigui viable (size >= 4)
+		var rules []draw.IncompatibilityRule
+		if size >= 4 {
+			for i := 0; i+1 < size; i += 2 {
+				rules = append(rules,
+					draw.IncompatibilityRule{GiverID: participants[i].ID, ReceiverID: participants[i+1].ID},
+					draw.IncompatibilityRule{GiverID: participants[i+1].ID, ReceiverID: participants[i].ID},
+				)
+			}
+		}
+
+		for iter := 0; iter < 200; iter++ {
+			res, err := engine.Draw(participants, rules)
+			if err != nil {
+				t.Fatalf("Mida %d, iteració %d: error inesperat: %v", size, iter, err)
+			}
+			if err := draw.ValidateAssignments(participants, rules, res); err != nil {
+				t.Fatalf("Mida %d, iteració %d: bijecció trencada: %v", size, iter, err)
+			}
+		}
+	}
+}
+
+// TestEngine_Draw_ConcurrentSafety valida que crides simultànies al motor no causen data races ni corrompen el sorteig.
+func TestEngine_Draw_ConcurrentSafety(t *testing.T) {
+	family := sampleFamily()
+	rules := []draw.IncompatibilityRule{
+		{GiverID: "p1", ReceiverID: "p2"},
+		{GiverID: "p2", ReceiverID: "p1"},
+		{GiverID: "p3", ReceiverID: "p4"},
+		{GiverID: "p4", ReceiverID: "p3"},
+	}
+	engine := draw.NewEngine()
+
+	var wg sync.WaitGroup
+	errCh := make(chan error, 20*50)
+
+	for g := 0; g < 20; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 50; i++ {
+				res, err := engine.Draw(family, rules)
+				if err != nil {
+					errCh <- err
+					return
+				}
+				if err := draw.ValidateAssignments(family, rules, res); err != nil {
+					errCh <- err
+					return
+				}
+			}
+		}()
+	}
+
+	wg.Wait()
+	close(errCh)
+
+	for err := range errCh {
+		t.Fatalf("Error en execució concurrent: %v", err)
 	}
 }

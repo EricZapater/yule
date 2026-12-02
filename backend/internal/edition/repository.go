@@ -38,6 +38,14 @@ func (r *Repository) GetOrCreateCurrentEdition() (*Edition, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Vincular tots els usuaris existents a la nova edició creada automàticament
+	_, _ = r.db.Exec(`
+		INSERT INTO edition_members (edition_id, user_id, is_active)
+		SELECT $1::uuid, id, true FROM users
+		ON CONFLICT DO NOTHING
+	`, ed.ID)
+
 	return &ed, nil
 }
 
@@ -76,17 +84,15 @@ func (r *Repository) CreateEdition(year int, name string, budgetLimit float64, c
 		return nil, err
 	}
 
-	if copyMembers {
-		copyQuery := `
-			INSERT INTO edition_members (edition_id, user_id, is_active)
-			SELECT $1::uuid, id, true FROM users
-			ON CONFLICT DO NOTHING
-		`
-		if _, err := r.db.Exec(copyQuery, ed.ID); err != nil {
-			log.Printf("⚠️ Error copiant membres a la nova edició: %v", err)
-		} else {
-			log.Printf("👥 Membres vinculats correctament a la nova edició %s", ed.Name)
-		}
+	copyQuery := `
+		INSERT INTO edition_members (edition_id, user_id, is_active)
+		SELECT $1::uuid, id, $2 FROM users
+		ON CONFLICT DO NOTHING
+	`
+	if _, err := r.db.Exec(copyQuery, ed.ID, copyMembers); err != nil {
+		log.Printf("⚠️ Error vinculant membres a la nova edició: %v", err)
+	} else {
+		log.Printf("👥 Membres vinculats a la nova edició %s (actius=%v)", ed.Name, copyMembers)
 	}
 
 	return &ed, nil
