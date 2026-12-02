@@ -1,0 +1,26 @@
+backend/internal/draw/engine.go
+  h_42175f19913982 5,7,15-16,39,56-125,184-185,191-192,194-199,209-211,244-246,272-274
+backend/internal/draw/engine_test.go
+  h_42175f19913982 4-6,196-357
+backend/internal/draw/repository.go
+  h_42175f19913982 21-22,27-29,48-76,131-165
+backend/internal/draw/service.go
+  h_42175f19913982 7,65-71,104-105,110,114-120,138-139,160-165,172-197,289-298
+backend/internal/edition/repository.go
+  h_42175f19913982 41-48,87-95
+backend/internal/incompatibility/repository.go
+  h_42175f19913982 98-100,116-118
+frontend/src/modules/amic-invisibles/views/AdminDashboardView.tsx
+  h_42175f19913982 1276,1279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "48dc1fc3a9ab2d6378e2b5d9e7f9723844fec47a",
+  "prompts": {},
+  "humans": {
+    "h_42175f19913982": {
+      "author": "Èric Zapater <ericzm@ext.inditex.com>"
+    }
+  }
+}
